@@ -1,0 +1,19 @@
+{
+  "id": "scheme-application",
+  "title": "Yojana aavedan · Scheme application",
+  "subtitle": "Any form works: say the field name, then the value",
+  "engine": "generic",
+  "samples": [
+    "Naam Ramesh Kumar, umar paintalis, gaon Belha, mobile 98765 43210, yojana ration card, tarikh 3 January",
+    "naam Sita Devi umar 62 gaon Rampoor mobile nau aath saat chhe paanch chaar teen do ek shunya yojana PM Kisan"
+  ],
+  "correctionSample": "nahi, umar 46",
+  "fields": [
+    { "id": "name", "label": "Naam", "type": "text", "syn": ["name"] },
+    { "id": "age", "label": "Umar", "type": "number", "syn": ["age", "umr"] },
+    { "id": "village", "label": "Gaon", "type": "dropdown", "options": ["Belha", "Rampur", "Sirsa"], "syn": ["village"] },
+    { "id": "mobile", "label": "Mobile", "type": "phone", "syn": ["phone", "mobile number"] },
+    { "id": "scheme", "label": "Yojana", "type": "dropdown", "options": ["PM-Kisan", "Ujjwala", "Ration card"], "syn": ["scheme"] },
+    { "id": "date", "label": "Tarikh", "type": "date", "syn": ["date"] }
+  ]
+}

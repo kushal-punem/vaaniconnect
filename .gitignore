@@ -1,0 +1,19 @@
+# dependencies and builds
+node_modules/
+dist/
+
+# secrets: never commit real API keys
+.env
+.env.*
+!.env.example
+
+# runtime data
+data/*
+!data/.gitkeep
+
+# editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.log
+*.tsbuildinfo

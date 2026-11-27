@@ -1,0 +1,25 @@
+{
+  "id": "anc-visit",
+  "title": "Garbhavastha jaanch · Antenatal home visit",
+  "subtitle": "Sample form, built to look like a government app",
+  "engine": "anc",
+  "samples": [
+    "Sunita Devi, Rampur, saat mahine, BP ek sau tees by nabbe, Hb das, tees IFA goli, Td dusra, koi dikkat nahi, agla checkup paanch December",
+    "Rekha Kumari Ramnagar 4 months BP 150/100 Hb 6.5 IFA ki 30 goli di Td pehla, sar dard aur sujan hai, agla checkup 12 December",
+    "सुनीता देवी रामपुर सात महीने बीपी 130 बाय 80 एचबी 11 आयरन की 30 गोली टीडी दूसरा अगला चेकअप 5 दिसंबर"
+  ],
+  "correctionSample": "nahi, BP 140 by 90",
+  "fields": [
+    { "id": "name", "label": "Mahila ka naam · Woman's name", "type": "text" },
+    { "id": "village", "label": "Gaon · Village", "type": "dropdown", "options": ["Rampur", "Ramnagar", "Belha", "Sirsa", "Dhanpur"] },
+    { "id": "months", "label": "Garbh ke mahine · Months pregnant", "type": "number", "min": 1, "max": 9 },
+    { "id": "bp", "label": "BP · Blood pressure (mmHg)", "type": "bp" },
+    { "id": "hb", "label": "Hb (g/dL)", "type": "number", "min": 3, "max": 18 },
+    { "id": "ifa", "label": "IFA goli di · IFA tablets given", "type": "number" },
+    { "id": "td", "label": "Td tika · Td dose", "type": "dropdown", "options": ["1st", "2nd", "Booster"] },
+    { "id": "next", "label": "Agla checkup · Next visit", "type": "date" },
+    { "id": "signs", "label": "Khatre ke lakshan · Danger signs", "type": "checkboxes",
+      "options": ["bleeding", "headache", "swelling", "fever"],
+      "optionLabels": ["Bleeding", "Severe headache", "Swelling", "Fever"] }
+  ]
+}
