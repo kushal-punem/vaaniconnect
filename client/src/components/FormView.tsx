@@ -19,9 +19,10 @@ export function FormView({ form, values, status, popKey, onChange }: Props) {
         let input;
         if (f.type === 'dropdown') {
           input = (
-            <select id={id} value={(val as string) || ''} onChange={(e) => onChange(f.id, e.target.value)}>
+            <select id={id} aria-invalid={st?.status === 'unsure' || undefined}
+              value={(val as string) || ''} onChange={(e) => onChange(f.id, e.target.value)}>
               <option value="">Select</option>
-              {f.options?.map((o) => <option key={o}>{o}</option>)}
+              {f.options?.map((o, i) => <option key={o} value={o}>{f.optionLabels?.[i] || o}</option>)}
             </select>
           );
         } else if (f.type === 'checkboxes') {
@@ -39,16 +40,22 @@ export function FormView({ form, values, status, popKey, onChange }: Props) {
           );
         } else if (f.type === 'bp') {
           const [s = '', d = ''] = String(val || '/').split('/');
+          const clean = (x: string) => x.replace(/\//g, '');
           input = (
             <div className="pair">
-              <input aria-label="Upper BP" inputMode="numeric" value={s} onChange={(e) => onChange(f.id, `${e.target.value}/${d}`)} />
+              <input aria-label={`${f.label} upper`} inputMode="numeric" placeholder="120"
+                aria-invalid={st?.status === 'unsure' || undefined}
+                value={s} onChange={(e) => onChange(f.id, `${clean(e.target.value)}/${d}`)} />
               <span>/</span>
-              <input aria-label="Lower BP" inputMode="numeric" value={d} onChange={(e) => onChange(f.id, `${s}/${e.target.value}`)} />
+              <input aria-label={`${f.label} lower`} inputMode="numeric" placeholder="80"
+                aria-invalid={st?.status === 'unsure' || undefined}
+                value={d} onChange={(e) => onChange(f.id, `${s}/${clean(e.target.value)}`)} />
             </div>
           );
         } else {
           input = (
             <input id={id} type={f.type === 'date' ? 'date' : 'text'} inputMode={f.type === 'number' || f.type === 'phone' ? 'numeric' : undefined}
+              placeholder={f.placeholder} min={f.min} max={f.max} aria-invalid={st?.status === 'unsure' || undefined}
               value={(val as string) || ''} onChange={(e) => onChange(f.id, e.target.value)} />
           );
         }

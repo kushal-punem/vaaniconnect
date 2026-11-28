@@ -1,4 +1,5 @@
-import type { FieldResult, FormSchema, FormValues } from './types';
+import type { FieldResult, FormSchema, FormValue, FormValues } from './types';
+import { formatOptionDisplay, toFieldInput } from './fieldAdapter';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (iso: string) => {
@@ -10,11 +11,8 @@ const DOSE: Record<string, string> = { '1st': 'pehla', '2nd': 'dusra', Booster: 
 const SIGN: Record<string, string> = { bleeding: 'khoon aana', headache: 'tez sar dard', swelling: 'sujan', fever: 'bukhar' };
 
 // Turn a server result into what the input shows
-export function toInput(form: FormSchema, id: string, r: FieldResult): string | string[] {
-  const f = form.fields.find((x) => x.id === id);
-  if (f?.type === 'checkboxes') return Array.isArray(r.value) ? (r.value as string[]) : [];
-  if (f?.type === 'bp') return `${r.sys ?? ''}/${r.dia ?? ''}`;
-  return r.value == null ? '' : String(r.value);
+export function toInput(form: FormSchema, id: string, r: FieldResult): FormValue {
+  return toFieldInput(form.fields.find((x) => x.id === id), r);
 }
 
 // Same risk rules as the server, so manual edits update the alert too
@@ -32,7 +30,7 @@ export const riskText = (risks: string[]) =>
 
 // The sentence VaaniConnect says back. `only` = ids changed by a correction.
 export function readBack(form: FormSchema, v: FormValues, results: Record<string, FieldResult>, risks: string[], only?: string[]): string {
-  const has = (id: string) => (!only || only.includes(id)) && v[id] !== undefined && v[id] !== '' && !(Array.isArray(v[id]) && !v[id].length && id !== 'signs');
+  const has = (id: string) => (!only || only.includes(id)) && v[id] !== undefined && v[id] !== '' && !(Array.isArray(v[id]) && !v[id].length && !results[id]);
   const parts: string[] = [];
   if (form.engine === 'anc') {
     if (has('name')) parts.push(`${v.name}${has('village') ? ', ' + v.village : ''}`);
@@ -48,7 +46,23 @@ export function readBack(form: FormSchema, v: FormValues, results: Record<string
     }
     if (has('next')) parts.push(`Agla checkup ${fmtDate(String(v.next))}`);
   } else {
-    for (const f of form.fields) if (has(f.id)) parts.push(`${f.label} ${f.type === 'date' ? fmtDate(String(v[f.id])) : v[f.id]}`);
+    for (const f of form.fields) {
+      if (!has(f.id)) continue;
+      const label = f.label.split(' · ')[0];
+      const val = v[f.id];
+      if (f.type === 'date') parts.push(`${label} ${fmtDate(String(val))}`);
+      else if (f.type === 'bp') {
+        const [s, d] = String(val).split('/');
+        parts.push(`${label} ${s} by ${d || 'kitna?'}`);
+      } else if (f.type === 'checkboxes') {
+        const list = Array.isArray(val) ? val : [];
+        parts.push(list.length ? `${label} ${list.map((id) => formatOptionDisplay(f, id)).join(', ')}` : `${label} koi nahi`);
+      } else if (f.type === 'dropdown') {
+        parts.push(`${label} ${formatOptionDisplay(f, String(val))}`);
+      } else {
+        parts.push(`${label} ${val}`);
+      }
+    }
   }
   let t = (parts.map(cap).join('. ') || 'Kuch samajh nahi aaya') + (only ? ' kar diya.' : '.');
   const unsure = Object.entries(results).filter(([, r]) => r.status === 'unsure' && r.note).map(([, r]) => r.note);

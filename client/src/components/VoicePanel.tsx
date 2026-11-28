@@ -40,17 +40,19 @@ export function VoicePanel(p: Props) {
   };
 
   // Hold Space to talk (when not typing in a field)
+  const startRef = useRef(start);
+  startRef.current = start;
   useEffect(() => {
     let down = false;
     const kd = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || down || e.repeat) return;
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test((document.activeElement as HTMLElement)?.tagName)) return;
-      e.preventDefault(); down = true; start();
+      e.preventDefault(); down = true; startRef.current();
     };
     const ku = (e: KeyboardEvent) => { if (e.code === 'Space' && down) { down = false; rec.current?.stop(); } };
     window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
     return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); };
-  });
+  }, []);
 
   const send = (t: string) => { setTyped(t); p.onText(t); };
 
