@@ -12,32 +12,28 @@ interface Props {
 function ANCForm({ form, values, status, popKey, onChange }: Props) {
   return (
     <section>
-      <div className="mb-5">
-        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-green-700">
-          Antenatal home visit
-        </p>
-
-        <h2 className="text-2xl font-semibold tracking-tight text-gray-900">
+      <div className="mb-4">
+        <h2 className="text-2xl font-bold tracking-wider text-[#214D3B]">
           {form.title}
         </h2>
 
-        <p className="mt-1.5 text-sm leading-5 text-gray-500">
+        <p className="mt-1.5 text-sm leading-5 text-[#5F7466]">
           {form.subtitle}
         </p>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5">
-          <h3 className="text-base font-semibold text-gray-900">
-            Beneficiary & visit details
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="mb-4">
+          <h3 className="text-base font-semibold text-[#214D3B]">
+            Beneficiary & Visit Details
           </h3>
 
-          <p className="mt-1 text-sm text-gray-500">
-            Enter or capture the antenatal visit information.
+          <p className="mt-1 text-sm text-[#5F7466]">
+            Enter or Capture the Antenatal Visit Information.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
           <FormField
             field={form.fields.find((field) => field.id === "name")!}
             value={values.name}

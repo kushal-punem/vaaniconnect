@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import * as api from "./api";
 import type {
   Engines,
@@ -21,7 +21,6 @@ const REDUCED =
 
 function App() {
   const [forms, setForms] = useState<FormSchema[]>([]);
-  const [tab, setTab] = useState<string>("");
   const [engines, setEngines] = useState<Engines | null>(null);
 
   const [values, setValues] = useState<FormValues>({});
@@ -34,18 +33,18 @@ function App() {
 
   const [readAloud, setReadAloud] = useState(true);
 
-  const [submissions, setSubmissions] = useState<api.Submission[]>([]);
   const [error, setError] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const [completedPatientName, setCompletedPatientName] = useState("");
+  const [submitFocused, setSubmitFocused] = useState(false);
+
+  const [resetVoice, setResetVoice] = useState(0);
 
   useEffect(() => {
     api
       .getForms()
       .then((f) => {
         setForms(f);
-
-        setTab(f.find((x) => x.engine === "anc")?.id || f[0]?.id || "register");
       })
       .catch((e) => setError(String(e.message)));
 
@@ -53,15 +52,9 @@ function App() {
       .getStatus()
       .then((s) => setEngines(s.engines))
       .catch(() => {});
-
-    api
-      .getSubmissions()
-      .then(setSubmissions)
-      .catch(() => {});
   }, []);
 
-  const form = useMemo(() => forms.find((f) => f.id === tab), [forms, tab]);
-
+  const form = forms.find((f) => f.engine === "anc");
   const risks = form?.engine === "anc" ? ancRisks(values) : [];
 
   function tell(text: string) {
@@ -79,12 +72,11 @@ function App() {
     setHeard("");
     setAwaiting(false);
     setPopKey("");
+    setResetVoice((value) => value + 1);
   }
 
   async function handleText(text: string) {
-    if (!form || !text.trim()) {
-      return;
-    }
+    if (!form || !text.trim()) return;
 
     setHeard(text);
 
@@ -93,9 +85,7 @@ function App() {
 
       if (res.confirm && awaiting) {
         setAwaiting(false);
-
         tell("Theek hai. Form bhar diya. Check karke Submit dabaayein.");
-
         return;
       }
 
@@ -105,17 +95,13 @@ function App() {
         tell(
           "Awaaz saaf nahi aayi ya kuch samajh nahi aaya. Phone paas rakh kar phir se boliye.",
         );
-
         return;
       }
 
       const correcting = awaiting;
-
       const next: FormValues = correcting ? { ...values } : {};
       const nextStatus: FormStatus = correcting ? { ...status } : {};
 
-      // Fill fields one by one so the new UI keeps the
-      // old "filling itself" effect.
       for (const f of form.fields) {
         const r: FieldResult | undefined = res.values[f.id];
 
@@ -130,7 +116,6 @@ function App() {
         }
 
         next[f.id] = toInput(form, f.id, r);
-
         nextStatus[f.id] = {
           status: r.status,
           note: r.note,
@@ -194,7 +179,7 @@ function App() {
       )
       .join(" · ");
 
-    const saved = await api.submit({
+    await api.submit({
       formId: form.id,
       formTitle: form.title.split(" · ").pop() || form.title,
       name: String(values[nameField.id] || ""),
@@ -202,7 +187,6 @@ function App() {
       risks,
     });
 
-    setSubmissions((s) => [...s, saved]);
     setCompletedPatientName(String(values[nameField.id] || ""));
     setShowSuccess(true);
   }
@@ -217,15 +201,14 @@ function App() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#fcfffa]">
       <Header />
 
       {showSuccess ? (
         <main className="flex min-h-[calc(100vh-120px)] items-center justify-center px-4 py-12">
-          <section className="w-full max-w-xl rounded-3xl border border-gray-200 bg-white p-8 text-center shadow-sm sm:p-10">
-            {/* Success indicator */}
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-600">
+          <section className="w-full max-w-xl rounded-3xl border border-[#C5E6D3] bg-white p-8 text-center shadow-sm sm:p-10">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#E7F2EA]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#137C66]">
                 <svg
                   className="h-7 w-7 text-white"
                   viewBox="0 0 24 24"
@@ -240,32 +223,32 @@ function App() {
               </div>
             </div>
 
-            {/* Success message */}
-            <h2 className="mt-6 text-2xl font-semibold text-gray-900">
+            <h2 className="mt-6 text-2xl font-semibold text-[#214D3B]">
               ANC Entry Completed
             </h2>
 
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm text-[#5F7466]">
               You have completed voice to form demo
             </p>
 
-            {/* Visit summary */}
-            <div className="mt-8 rounded-2xl border border-gray-200 bg-gray-50 p-5 text-left">
-              <h3 className="text-sm font-semibold text-gray-900">
+            <div className="mt-8 rounded-2xl border border-[#C5E6D3] bg-[#E7F2EA] p-5 text-left">
+              <h3 className="text-sm font-semibold text-[#214D3B]">
                 Visit Summary
               </h3>
 
               <div className="mt-4 space-y-3">
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm text-gray-500">Patient name</span>
-                  <span className="text-sm font-medium text-gray-900">
+                  <span className="text-sm text-[#5F7466]">Patient name</span>
+
+                  <span className="text-sm font-medium text-[#345C46]">
                     {completedPatientName || "—"}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm text-gray-500">Date</span>
-                  <span className="text-sm font-medium text-gray-900">
+                  <span className="text-sm text-[#5F7466]">Date</span>
+
+                  <span className="text-sm font-medium text-[#345C46]">
                     {new Date().toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "long",
@@ -276,61 +259,27 @@ function App() {
               </div>
             </div>
 
-            {/* Start new entry */}
             <button
               type="button"
               onClick={handleNewForm}
-              className="mt-8 w-full rounded-xl bg-gray-900 px-5 py-3.5 text-sm font-medium text-white transition hover:bg-gray-800"
+              className="mt-8 w-full rounded-xl bg-[#345C46] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#214D3B]"
             >
               Start a new ANC entry
             </button>
           </section>
         </main>
       ) : (
-        <main className="mx-auto max-w-7xl px-6 py-8 lg:py-10">
+        <main className="mx-auto max-w-7xl px-5 py-6 lg:py-7">
           {error && (
             <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               Could not load forms: {error}
             </div>
           )}
 
-          {tab === "register" ? (
-            <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold text-gray-900">
-                  Register
-                </h2>
-
-                <p className="mt-1 text-sm text-gray-500">
-                  Forms submitted from this device
-                </p>
-              </div>
-
-              {submissions.length === 0 ? (
-                <p className="text-sm text-gray-500">No submissions yet.</p>
-              ) : (
-                <div className="space-y-3">
-                  {submissions.map((submission, index) => (
-                    <div
-                      key={submission.id ?? index}
-                      className="rounded-2xl border border-gray-200 bg-gray-50 p-4"
-                    >
-                      <p className="font-medium text-gray-900">
-                        {submission.name}
-                      </p>
-
-                      <p className="mt-1 text-sm text-gray-600">
-                        {submission.details}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          ) : form ? (
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+          {form ? (
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_330px]">
               <section
-                className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm lg:p-8"
+                className="rounded-3xl border border-[#C5E6D3] bg-white p-6 shadow-sm lg:p-8"
                 aria-live="polite"
               >
                 {risks.length > 0 && (
@@ -362,8 +311,8 @@ function App() {
                   }}
                 />
 
-                <div className="mt-8 flex flex-col gap-4 border-t border-gray-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs leading-5 text-gray-500">
+                <div className="mt-8 flex flex-col gap-4 border-t border-[#C5E6D3] pt-6 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs leading-5 text-[#5F7466]">
                     Fields fill from your voice. You can still edit any field by
                     hand.
                   </p>
@@ -372,7 +321,7 @@ function App() {
                     <button
                       type="button"
                       onClick={clear}
-                      className="rounded-xl border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                      className="rounded-xl border border-[#C5E6D3] bg-white px-5 py-2.5 text-sm font-medium text-[#345C46] transition hover:bg-[#E7F2EA]"
                     >
                       Clear
                     </button>
@@ -380,12 +329,16 @@ function App() {
                     <button
                       type="button"
                       disabled={!canSubmit}
+                      id="submit-button"
                       onClick={handleSubmit}
                       className={`rounded-xl px-5 py-2.5 text-sm font-medium text-white transition ${
                         canSubmit
-                          ? "bg-gray-900 hover:bg-gray-800"
-                          : "cursor-not-allowed bg-gray-300"
+                          ? `bg-[#345C46] hover:bg-[#214D3B] ${
+                              submitFocused ? "submit-focus-glow" : ""
+                            }`
+                          : "cursor-not-allowed bg-[#C5E6D3] text-[#5F7466]"
                       }`}
+                      onBlur={() => setSubmitFocused(false)}
                     >
                       Submit
                     </button>
@@ -394,9 +347,21 @@ function App() {
               </section>
 
               <VoiceSidebar
+                key={resetVoice}
                 heard={heard}
                 setHeard={setHeard}
                 onText={handleText}
+                onCorrect={() => {
+                  const submitButton = document.getElementById("submit-button");
+
+                  if (submitButton) {
+                    submitButton.focus();
+                    setSubmitFocused(true);
+                  }
+                }}
+                onCorrectByVoice={() => {
+                  setHeard("");
+                }}
                 samples={form.samples || []}
                 correction={form.correctionSample}
                 awaiting={awaiting}
@@ -404,6 +369,7 @@ function App() {
                 engines={engines}
                 onYes={() => {
                   setAwaiting(false);
+
                   tell(
                     "Theek hai. Form bhar diya. Check karke Submit dabaayein.",
                   );
@@ -413,8 +379,8 @@ function App() {
               />
             </div>
           ) : (
-            <div className="rounded-3xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-              <p className="text-sm text-gray-500">Loading form...</p>
+            <div className="rounded-3xl border border-[#C5E6D3] bg-white p-8 text-center shadow-sm">
+              <p className="text-sm text-[#5F7466]">Loading form...</p>
             </div>
           )}
         </main>

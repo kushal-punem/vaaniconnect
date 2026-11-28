@@ -17,10 +17,10 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
   const fieldStatus = status?.status;
 
   const inputClass = `
-    w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900
+    w-full rounded-xl border border-[#C5E6D3] bg-white px-4 py-3 text-sm text-[#214D3B]
     outline-none transition
-    placeholder:text-gray-400
-    focus:border-green-500 focus:ring-2 focus:ring-green-100
+    placeholder:text-[#5F7466]
+    focus:border-[#137C66] focus:ring-2 focus:ring-[#A9D9BF]
   `;
 
   let input: React.ReactNode;
@@ -42,8 +42,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
         ))}
       </select>
     );
-  } 
-  else if (field.type === "checkboxes") {
+  } else if (field.type === "checkboxes") {
     const list = (value as string[]) || [];
 
     input = (
@@ -51,7 +50,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
         {field.options?.map((option, index) => (
           <label
             key={option}
-            className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
+            className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#C5E6D3] px-4 py-3 text-sm text-[#345C46] transition hover:bg-[#E7F2EA]"
           >
             <input
               type="checkbox"
@@ -64,7 +63,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
                     : list.filter((item) => item !== option),
                 )
               }
-              className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+              className="h-4 w-4 rounded border-[#5F7466] text-[#137C66] focus:ring-[#137C66]"
             />
 
             <span>{field.optionLabels?.[index] || option}</span>
@@ -72,8 +71,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
         ))}
       </div>
     );
-  } 
-  else if (field.type === "bp") {
+  } else if (field.type === "bp") {
     const [systolic = "", diastolic = ""] = String(value || "/").split("/");
 
     input = (
@@ -87,7 +85,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
           className={inputClass}
         />
 
-        <span className="text-lg font-medium text-gray-400">/</span>
+        <span className="text-lg font-medium text-[#5F7466]">/</span>
 
         <input
           aria-label="Lower BP"
@@ -99,8 +97,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
         />
       </div>
     );
-  } 
-  else {
+  } else {
     input = (
       <input
         id={inputId}
@@ -120,17 +117,15 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
   return (
     <div
       className={`
-        rounded-2xl border p-4 transition-all duration-300
+        rounded-2xl border border-[#C5E6D3] bg-white p-4 transition-all duration-300
         ${
-          fieldStatus === "ok"
-            ? "border-green-200 bg-green-50/60"
-            : fieldStatus === "unsure"
-              ? "border-yellow-200 bg-yellow-50/60"
-              : fieldStatus === "missing"
-                ? "border-gray-200 bg-gray-50/70"
-                : "border-gray-200 bg-white"
+          fieldStatus === "unsure"
+            ? "border-yellow-200 bg-yellow-50/60"
+            : fieldStatus === "missing"
+              ? "border-[#C5E6D3] bg-white"
+              : ""
         }
-        ${popKey === field.id ? "ring-2 ring-green-200" : ""}
+        ${popKey === field.id ? "ring-2 ring-[#A9D9BF]" : ""}
       `}
     >
       <div className="mb-2 flex items-start justify-between gap-3">
@@ -140,13 +135,13 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
               ? undefined
               : inputId
           }
-          className="text-sm font-medium text-gray-800"
+          className="text-sm font-medium text-[#214D3B]"
         >
           {field.label}
         </label>
 
         {fieldStatus === "ok" && (
-          <span className="text-xs font-medium text-green-700">
+          <span className="text-xs font-medium text-[#48775B]">
             Voice filled
           </span>
         )}
@@ -159,7 +154,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
       {input}
 
       {status?.note && (
-        <p className="mt-2 text-xs leading-5 text-gray-500">{status.note}</p>
+        <p className="mt-2 text-xs leading-5 text-[#5F7466]">{status.note}</p>
       )}
     </div>
   );

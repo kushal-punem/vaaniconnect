@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { listen, speechSupported } from "../../voice/webSpeech";
 import { stopSpeaking } from "../../voice/tts";
-import type { Engines } from "../../types";
 
 interface Props {
   heard: string;
   setHeard: (text: string) => void;
   onText: (text: string) => void;
+  onCorrect: () => void;
+  onCorrectByVoice: () => void;
   samples: string[];
   correction?: string;
   awaiting: boolean;
@@ -14,7 +15,7 @@ interface Props {
   onYes: () => void;
   readAloud: boolean;
   setReadAloud: (value: boolean) => void;
-  engines: Engines | null;
+  engines: unknown;
 }
 
 function formatTime(seconds: number) {
@@ -43,8 +44,16 @@ function MicIcon() {
   );
 }
 
-function VoiceSidebar({ heard, setHeard, onText }: Props) {
+function VoiceSidebar({
+  heard,
+  setHeard,
+  onText,
+  onCorrect,
+  onCorrectByVoice,
+}: Props) {
   const [listening, setListening] = useState(false);
+  const [voiceSession, setVoiceSession] = useState(false);
+
   const [micNote, setMicNote] = useState(
     speechSupported
       ? ""
@@ -55,9 +64,10 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
 
   const rec = useRef<{ stop: () => void } | null>(null);
   const silenceTimer = useRef<number | null>(null);
+  const restartAfterStop = useRef(false);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
 
-  const resetSilenceTimer = () => {
+  function resetSilenceTimer() {
     if (silenceTimer.current) {
       window.clearTimeout(silenceTimer.current);
     }
@@ -65,10 +75,10 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
     silenceTimer.current = window.setTimeout(() => {
       rec.current?.stop();
       silenceTimer.current = null;
-    }, 8000);
-  };
+    }, 4000);
+  }
 
-  const start = () => {
+  function start() {
     if (!speechSupported) {
       return;
     }
@@ -79,8 +89,12 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
     }
 
     stopSpeaking();
+
+    setVoiceSession(true);
     setElapsed(0);
     setListening(true);
+    setMicNote("");
+
     resetSilenceTimer();
 
     rec.current = listen({
@@ -106,10 +120,42 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
       },
 
       onEnd: () => {
+        rec.current = null;
+
+        if (silenceTimer.current) {
+          window.clearTimeout(silenceTimer.current);
+          silenceTimer.current = null;
+        }
+
+        if (restartAfterStop.current) {
+          restartAfterStop.current = false;
+
+          // Give the browser a moment to fully finish
+          // the previous recognition session before
+          // starting a new one.
+          window.setTimeout(() => {
+            start();
+          }, 50);
+
+          return;
+        }
+
         setListening(false);
       },
     });
-  };
+  }
+
+  function handleCorrectByVoice() {
+    onCorrectByVoice();
+
+    if (listening) {
+      restartAfterStop.current = true;
+      rec.current?.stop();
+      return;
+    }
+
+    start();
+  }
 
   useEffect(() => {
     if (transcriptRef.current) {
@@ -121,7 +167,12 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
     return () => {
       if (silenceTimer.current) {
         window.clearTimeout(silenceTimer.current);
+        silenceTimer.current = null;
       }
+
+      restartAfterStop.current = false;
+      rec.current?.stop();
+      rec.current = null;
     };
   }, []);
 
@@ -144,7 +195,7 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
   useEffect(() => {
     let down = false;
 
-    const handleKeyDown = (event: KeyboardEvent) => {
+    function handleKeyDown(event: KeyboardEvent) {
       if (event.code !== "Space" || down || event.repeat) {
         return;
       }
@@ -156,16 +207,17 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
       }
 
       event.preventDefault();
+
       down = true;
       start();
-    };
+    }
 
-    const handleKeyUp = (event: KeyboardEvent) => {
+    function handleKeyUp(event: KeyboardEvent) {
       if (event.code === "Space" && down) {
         down = false;
         rec.current?.stop();
       }
-    };
+    }
 
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
@@ -181,8 +233,9 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
   return (
     <aside className="lg:sticky lg:top-6 lg:self-start">
       <div className="overflow-hidden rounded-3xl border border-[#C5E6D3] bg-white shadow-sm">
-        <div className="bg-[#E7F2EA] px-6 py-7">
-          <p className="text-xs font-semibold tracking-wide text-[#345C46]">
+        {/* Top section */}
+        <div className="bg-[#E7F2EA] px-5 py-5">
+          <p className="text-xs font-semibold tracking-wide text-[#48775B]">
             Your voice, less paperwork
           </p>
 
@@ -197,8 +250,8 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
           </p>
 
           {/* Mic */}
-          <div className="mt-8 flex flex-col items-center">
-            <div className="relative flex h-32 w-32 items-center justify-center">
+          <div className="mt-5 flex flex-col items-center">
+            <div className="relative flex h-28 w-28 items-center justify-center">
               {listening && (
                 <>
                   <span className="mic-pulse mic-pulse-one" />
@@ -213,33 +266,33 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
                 aria-label={
                   listening ? "Stop recording" : "Tap to start recording"
                 }
-                className="relative z-10 flex h-24 w-24 items-center justify-center rounded-full bg-[#137C66] text-white shadow-md transition-transform duration-200 hover:scale-105 active:scale-95"
+                className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-[#137C66] text-white shadow-md transition-transform duration-200 hover:scale-105 active:scale-95"
               >
                 <MicIcon />
               </button>
             </div>
 
-            <p className="mt-3 text-sm font-medium text-[#345C46]">
+            <p className="text-sm font-medium text-[#345C46]">
               {listening ? `Listening: ${timer}` : "Tap mic to start"}
             </p>
 
             <p className="mt-1 max-w-xs text-center text-xs leading-5 text-[#5F7466]">
               {listening
                 ? "Tap on the mic again to stop recording"
-                : "Hindi, English or both. You can also hold the Space bar."}
+                : "Speak in Hindi, English or both."}
             </p>
 
             {micNote && (
-              <p className="mt-3 max-w-xs text-center text-xs leading-5 text-[#214D3B]">
+              <p className="mt-3 max-w-xs text-center text-xs leading-5 text-[#48775B]">
                 {micNote}
               </p>
             )}
           </div>
         </div>
 
-        {/* Live Transcript */}
-        {!listening ? (
-          <div className="px-6 py-6">
+        {/* Bottom section */}
+        {!voiceSession ? (
+          <div className="px-5 py-5">
             <h3 className="text-base font-semibold text-[#214D3B]">
               From voice to fill record
             </h3>
@@ -265,10 +318,15 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
             </div>
           </div>
         ) : (
-          <div className="px-6 py-6">
+          <div className="px-5 py-5">
+            {/* Live Transcript Header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#137C66]" />
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    listening ? "bg-[#137C66]" : "bg-[#5F7466]"
+                  }`}
+                />
 
                 <h3 className="text-base font-semibold text-[#214D3B]">
                   Live Transcript
@@ -280,13 +338,33 @@ function VoiceSidebar({ heard, setHeard, onText }: Props) {
               </span>
             </div>
 
+            {/* Transcript */}
             <div
               ref={transcriptRef}
-              className="mt-4 h-48 overflow-y-auto rounded-2xl border border-[#C5E6D3] bg-[#F5FAF7] p-4"
+              className="mt-4 h-44 overflow-y-auto rounded-2xl border border-[#C5E6D3] bg-[#E7F2EA] p-4"
             >
               <p className="text-sm leading-6 text-[#5F7466]">
                 {heard || "Listening for your words..."}
               </p>
+            </div>
+
+            {/* Correction actions */}
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={onCorrect}
+                className="rounded-xl border border-[#345C46] bg-white px-4 py-2.5 text-sm font-semibold text-[#345C46] transition hover:bg-[#E7F2EA]"
+              >
+                Correct
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCorrectByVoice}
+                className="rounded-xl bg-[#345C46] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#214D3B]"
+              >
+                Correct by voice
+              </button>
             </div>
           </div>
         )}

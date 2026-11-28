@@ -1,4 +1,4 @@
-// Web Speech API wrapper for speech recognition. Uses the browser's built-in speech recognition capabilities (Chrome/Edge). Needs internet and a page on localhost or HTTPS. 
+// Web Speech API wrapper for speech recognition. Uses the browser's built-in speech recognition capabilities (Chrome/Edge). Needs internet and a page on localhost or HTTPS.
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const SR: any = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -22,9 +22,9 @@ export function listen(h: ListenHandlers, lang = "en-IN") {
   rec.lang = lang;
   rec.interimResults = true;
   rec.continuous = true;
-  
+
   let finalText = "";
-  
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   rec.onresult = (e: any) => {
     let interim = "";
