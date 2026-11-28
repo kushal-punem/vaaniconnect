@@ -9,6 +9,10 @@ export interface FormField {
   syn?: string[];
   min?: number;
   max?: number;
+  /** Asked by voice follow-up when missing. */
+  required?: boolean;
+  /** Spoken question for the follow-up, when the default one does not sound right. */
+  question?: string;
 }
 
 export interface FormSchema {
@@ -24,7 +28,11 @@ export interface FormSchema {
 export interface FieldResult { value: unknown; status: FieldStatus; note?: string; label?: string; sys?: number; dia?: number | null }
 
 // Voice commands found in the sentence, in spoken order (only those after the last clear-all)
-export type Op = { op: 'clear_all' } | { op: 'clear'; field: string } | { op: 'undo' };
+export type Op =
+  | { op: 'clear_all' } | { op: 'clear'; field: string } | { op: 'undo' }
+  | { op: 'ask_clear' }                                 // bare "clear karo": ask before clearing
+  | { op: 'skip' } | { op: 'back' } | { op: 'stop' }    // follow-up: "chhod do", "pichla", "ruko"
+  | { op: 'confirm' } | { op: 'reject' };               // "haan" / "nahi" to a question
 
 export interface ExtractResponse { confirm: boolean; values: Record<string, FieldResult>; risks: string[]; ops?: Op[]; rest?: string }
 export interface CommandsResponse { ops: Op[]; rest: string }

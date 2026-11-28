@@ -7,8 +7,11 @@ async function json<T>(res: Response): Promise<T> {
 
 export const getStatus = () => fetch('/api/status').then((r) => json<{ engines: Engines }>(r));
 export const getForms = () => fetch('/api/forms').then((r) => json<FormSchema[]>(r));
-export const extract = (form: FormSchema, text: string) =>
-  fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form, text }) })
+// focusField: the field VaaniConnect just asked about, so a short answer fills it (focusValue = what it holds now).
+// followup: a voice follow-up is running, so "ruko", "pichla", "skip" and a plain "nahi" are understood.
+export interface ExtractOptions { focusField?: string; focusValue?: string; followup?: boolean; locked?: string[] }
+export const extract = (form: FormSchema, text: string, opts: ExtractOptions = {}) =>
+  fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form, text, ...opts }) })
     .then((r) => json<ExtractResponse>(r));
 // Commands only (no extraction), used on the interim transcript while the user is still speaking
 export const commands = (form: FormSchema, text: string, signal?: AbortSignal) =>

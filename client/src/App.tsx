@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from './api';
-import type { Engines, FieldResult, FormSchema, FormStatus, FormValues } from './types';
+import type { Engines, FieldResult, FormSchema, FormStatus, FormValues, Op } from './types';
 import { FormView } from './components/FormView';
-import { VoicePanel } from './components/VoicePanel';
+import { VoicePanel, type ListenRequest } from './components/VoicePanel';
 import { StatusPanel } from './components/StatusPanel';
 import { Register } from './components/Register';
 import { ancRisks, readBack, riskText, toInput } from './readback';
@@ -10,6 +10,7 @@ import { speak, stopSpeaking } from './voice/tts';
 import { createHistory, emptySnapshot, type Snapshot } from './logic/history';
 import { applyOps, commandReply, hasValues, mergeFill, MSG, prefixForFill } from './logic/commands';
 import { createLiveClear } from './logic/live';
+import { focusOf, IDLE, inFollowup, isActive, next, settled, type FollowEvent, type FollowState, type Step } from './logic/followup';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,8 +24,11 @@ export default function App() {
   const [popKey, setPopKey] = useState('');
   const [heard, setHeard] = useState('');
   const [say, setSay] = useState('');
-  const [awaiting, setAwaiting] = useState(false);
+  const [follow, setFollowState] = useState<FollowState>(IDLE);   // voice review: problems named, corrections heard
+  const [marks, setMarks] = useState<string[]>([]);               // problem fields highlighted on screen
+  const [listenNow, setListenNow] = useState<ListenRequest>({ n: 0, echo: '' });
   const [readAloud, setReadAloud] = useState(true);
+  const [bargeIn, setBargeIn] = useState(true);
   const [submissions, setSubmissions] = useState<api.Submission[]>([]);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
@@ -37,16 +41,18 @@ export default function App() {
 
   const form = useMemo(() => forms.find((f) => f.id === tab), [forms, tab]);
   const risks = form?.engine === 'anc' ? ancRisks(values) : [];
+  const awaiting = isActive(follow);
 
-  // Latest state for callbacks that outlive a render (speech recognition handlers, timers)
-  const live = useRef({ values, status, awaiting, form });
-  live.current = { values, status, awaiting, form };
+  // Latest state for callbacks that outlive a render (speech recognition handlers, TTS end, timers)
+  const live = useRef({ values, status, form, follow, readAloud, bargeIn });
+  live.current = { values, status, form, follow, readAloud, bargeIn };
   const [history] = useState(() => createHistory());
   const snapshot = (): Snapshot => ({ values: live.current.values, status: live.current.status });
   const commit = (s: Snapshot) => {
     live.current = { ...live.current, values: s.values, status: s.status };
     setValues(s.values); setStatus(s.status);
   };
+  const setFollow = (f: FollowState) => { live.current = { ...live.current, follow: f }; setFollowState(f); };
 
   // While the user is still speaking: "sab clear karo" in the interim text clears the form at once.
   // Text only, no voice: the mic is open and would hear it.
@@ -58,56 +64,102 @@ export default function App() {
     onClear: () => {
       if (hasValues(live.current.values)) history.push(snapshot());
       commit(emptySnapshot());
-      setAwaiting(false);
+      setFollow(IDLE); setMarks([]);
       setSay(MSG.liveClear);
     },
   }));
 
-  const tell = (text: string) => { setSay(text); if (readAloud) speak(text); };
-  const clear = () => { commit(emptySnapshot()); setSay(''); setHeard(''); setAwaiting(false); };
+  // Say something; with `listenAfter`, open the mic for the answer (after the voice ends, or at once in barge-in mode)
+  const tell = (text: string, listenAfter = false) => {
+    setSay(text);
+    const { readAloud, bargeIn } = live.current;
+    const listenFor = (echo = '') => setListenNow((l) => ({ n: l.n + 1, echo }));
+    if (!readAloud) { stopSpeaking(); if (listenAfter) listenFor(); return; }
+    if (listenAfter && bargeIn) { speak(text); listenFor(text); return; }
+    speak(text, { onEnd: listenAfter ? () => listenFor() : undefined });
+  };
+  const clear = () => { commit(emptySnapshot()); setSay(''); setHeard(''); setFollow(IDLE); setMarks([]); stopSpeaking(); };
   const clearButton = () => { if (hasValues(values)) history.push(snapshot()); clear(); };
   const switchTab = (id: string) => { if (id !== 'register') { clear(); history.reset(); } setTab(id); };
 
+  // Carry out one step of the review conversation
+  function run(step: Step, base: Snapshot, f: FormSchema) {
+    let s = base;
+    if (step.patch) s = { values: s.values, status: { ...s.status, ...step.patch } };
+    if (step.effect === 'clear_all') s = applyOps(s, [{ op: 'clear_all' }], history, f).state;
+    commit(s);
+    setFollow(step.state);
+    setMarks(step.marks);
+    if (step.say) tell(step.say, step.listen);
+  }
+
+  // A button in the "VaaniConnect says" card: same as saying it
+  function press(op: Op) {
+    const f = live.current.form;
+    if (!f) return;
+    stopSpeaking();
+    const cur = snapshot();
+    run(next(live.current.follow, { form: f, values: cur.values, status: cur.status, ops: [op], got: [], fresh: false, prefix: '' }), cur, f);
+  }
+
+  // Fill one field at a time, in form order, for the "filling itself" effect
+  async function fill(f: FormSchema, base: Snapshot, results: Record<string, FieldResult>, fresh: boolean): Promise<Snapshot> {
+    const v: FormValues = fresh ? {} : { ...base.values };
+    const st: FormStatus = fresh ? {} : { ...base.status };
+    for (const fd of f.fields) {
+      const r = results[fd.id];
+      if (!r) { if (fresh) st[fd.id] = { status: 'missing' }; continue; }
+      v[fd.id] = toInput(f, fd.id, r);
+      st[fd.id] = { status: r.status, note: r.note };
+      setValues({ ...v }); setStatus({ ...st }); setPopKey(fd.id);
+      if (!REDUCED) await wait(160);
+    }
+    setPopKey('');
+    return { values: v, status: st };
+  }
+
   async function handleText(text: string) {
-    if (!form || !text.trim()) return;
+    const f = live.current.form;
+    if (!f || !text.trim()) return;
     const clearedLive = liveClear.finish();
     stopSpeaking();
     setHeard(text);
+    const fs = live.current.follow;
+    const focus = focusOf(fs);           // only one problem left: a short answer is its value
     try {
-      const res = await api.extract(form, text);
-      const ops = res.ops ?? [];
-      const { awaiting } = live.current;
-      if (!ops.length && !clearedLive && res.confirm && awaiting) { setAwaiting(false); tell('Theek hai. Form bhar diya. Check karke Submit dabaayein.'); return; }
+      const res = await api.extract(f, text, {
+        focusField: focus,
+        focusValue: focus ? String(live.current.values[focus] ?? '') : undefined,
+        followup: inFollowup(fs),
+        locked: isActive(fs) ? settled(f, live.current.values, live.current.status, f.fields.map((x) => x.id)) : undefined,
+      });
+      const ops: Op[] = [...(res.ops ?? [])];
+      if (res.confirm && !ops.some((o) => o.op === 'confirm')) ops.push({ op: 'confirm' });
       const before = clearedLive ? emptySnapshot() : snapshot();
-      const applied = applyOps(before, ops, history, form, clearedLive);
+      const applied = applyOps(before, ops, history, f, clearedLive);
       const ids = Object.keys(res.values);
-      if (!ids.length) {
-        if (ops.length || clearedLive) {
-          commit(applied.state);
-          setAwaiting(!applied.clearedAll && hasValues(applied.state.values));
-          tell(commandReply(applied));
-          return;
-        }
-        tell('Awaaz saaf nahi aayi ya kuch samajh nahi aaya. Phone paas rakh kar phir se boliye.');
-        return;
+      const fresh = ids.length > 0 && !mergeFill(isActive(fs), ops, applied);
+      let after = applied.state;
+      if (ids.length) {
+        if (!applied.saved) history.push(applied.state);   // one undo step per sentence
+        after = await fill(f, applied.state, res.values, fresh);
       }
-      const correcting = mergeFill(awaiting, ops, applied);
-      if (!applied.saved) history.push(applied.state);   // one undo step per sentence
-      const next: FormValues = correcting ? { ...applied.state.values } : {};
-      const nextStatus: FormStatus = correcting ? { ...applied.state.status } : {};
-      // fill one field at a time, in form order, for the "filling itself" effect
-      for (const f of form.fields) {
-        const r: FieldResult | undefined = res.values[f.id];
-        if (!r) { if (!correcting) nextStatus[f.id] = { status: 'missing' }; continue; }
-        next[f.id] = toInput(form, f.id, r);
-        nextStatus[f.id] = { status: r.status, note: r.note };
-        setValues({ ...next }); setStatus({ ...nextStatus }); setPopKey(f.id);
-        if (!REDUCED) await wait(160);
-      }
-      commit({ values: next, status: nextStatus }); setPopKey('');
-      const r = form.engine === 'anc' ? ancRisks(next) : [];
-      tell([...prefixForFill(applied), readBack(form, next, res.values, r, correcting ? ids : undefined)].join(' '));
-      setAwaiting(true);
+      commit(after);
+
+      // Said first: command confirmations, then what was filled. Only fields with no problem are read back;
+      // the problems (guesses, gaps, bad values) are named together after it.
+      const shown = settled(f, after.values, after.status, ids);
+      const pick = <T,>(o: Record<string, T>) => Object.fromEntries(shown.map((id) => [id, o[id]]).filter(([, x]) => x !== undefined));
+      const now = f.engine === 'anc' ? ancRisks(after.values) : [];
+      const was = f.engine === 'anc' && !fresh ? ancRisks(before.values) : [];
+      const newRisks = now.filter((r) => !was.includes(r));
+      const read = shown.length ? readBack(f, pick(after.values), pick(res.values), [], fresh ? undefined : shown, { brief: true }) : '';
+      const prefix = [ids.length ? prefixForFill(applied).join(' ') : commandReply(applied), read].filter(Boolean).join(' ');
+      const risk = newRisks.length ? riskText(newRisks) : '';
+
+      const evOps: Op[] = clearedLive && !ops.some((o) => o.op === 'clear_all') ? [{ op: 'clear_all' }, ...ops] : ops;
+      const ev: FollowEvent = { form: f, values: after.values, status: after.status, ops: evOps, got: ids, fresh, prefix, risk };
+      run(next(fs, ev), after, f);
     } catch (e) {
       tell('Server se jawab nahi aaya. Phir se koshish karein.');
       console.error(e);
@@ -160,7 +212,7 @@ export default function App() {
             <section className="card" aria-live="polite">
               <div className="formhead"><h2>{form.title}</h2><span>{form.subtitle}</span></div>
               {risks.length > 0 && <div className="risk show">{riskText(risks)} (Referral prompt, not a diagnosis.)</div>}
-              <FormView form={form} values={values} status={status} popKey={popKey}
+              <FormView form={form} values={values} status={status} popKey={popKey} marks={marks} hand={follow.hand}
                 onChange={(id, v) => { setValues((s) => ({ ...s, [id]: v })); setStatus((s) => ({ ...s, [id]: { status: 'ok' } })); }} />
               <div className="actions">
                 <small>Fields fill from your voice. You can still edit any field by hand.</small>
@@ -168,10 +220,12 @@ export default function App() {
                 <button className={`btn primary ${!awaiting && canSubmit ? 'go' : ''}`} type="button" disabled={!canSubmit} onClick={handleSubmit}>Submit</button>
               </div>
             </section>
-            <VoicePanel heard={heard} setHeard={setHeard} onText={handleText}
+            <VoicePanel heard={heard} setHeard={setHeard} onText={handleText} listenNow={listenNow}
               onListenStart={liveClear.start} onInterim={liveClear.interim} onListenEnd={liveClear.finish} samples={form.samples || []} correction={form.correctionSample}
-              awaiting={awaiting} say={say} readAloud={readAloud} setReadAloud={setReadAloud}
-              onYes={() => { setAwaiting(false); tell('Theek hai. Form bhar diya. Check karke Submit dabaayein.'); }}>
+              awaiting={awaiting} say={say} readAloud={readAloud} setReadAloud={setReadAloud} bargeIn={bargeIn} setBargeIn={setBargeIn}
+              reviewing={follow.kind === 'reviewing'} confirmable={follow.kind === 'reviewing' && (follow.final || follow.guesses.length > 0)}
+              onStop={() => press({ op: 'stop' })}
+              onYes={() => press({ op: 'confirm' })}>
               <StatusPanel engines={engines} />
             </VoicePanel>
           </div>

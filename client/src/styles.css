@@ -47,6 +47,10 @@ main{padding:22px max(4vw,16px) 40px;max-width:1280px;margin:0 auto}
 .f::after{content:"";position:absolute;top:12px;right:12px;width:9px;height:9px;border-radius:50%;background:transparent}
 .f[data-s=ok]::after{background:var(--ok)}.f[data-s=unsure]::after{background:var(--un)}.f[data-s=missing]::after{background:var(--line)}
 .f.pop{animation:pop .5s ease}
+/* voice follow-up: the field being asked about, and fields left to fill by hand */
+.f.ask{outline:3px solid var(--teal2);outline-offset:2px;box-shadow:0 0 0 6px color-mix(in srgb,var(--teal2) 18%,transparent)}
+.f.hand{outline:2px dashed var(--un);outline-offset:2px}
+.f.ask.hand{outline-style:solid}
 @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.025)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.f.pop{animation:none}.mic.on::before{animation:none!important}}
 .risk{display:none;margin:14px 20px 0;padding:12px 14px;border-radius:12px;background:var(--redbg);color:var(--red);font-weight:600;border:1px solid color-mix(in srgb,var(--red) 40%,transparent)}

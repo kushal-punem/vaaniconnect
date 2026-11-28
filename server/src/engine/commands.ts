@@ -5,7 +5,12 @@ import type { FormField, FormSchema } from './index';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const VE = require('./engine.js');
 
-export type Op = { op: 'clear_all' } | { op: 'clear'; field: string } | { op: 'undo' };
+export type Op =
+  | { op: 'clear_all' } | { op: 'clear'; field: string } | { op: 'undo' }
+  | { op: 'ask_clear' }                       // bare "clear karo": ask "Poora form clear karun?" before clearing
+  | { op: 'skip' } | { op: 'back' } | { op: 'stop' }   // follow-up only: "chhod do", "pichla", "ruko"
+  | { op: 'confirm' } | { op: 'reject' };     // follow-up only: "haan" / "nahi" to a guess
+export type FollowupOp = 'skip' | 'back' | 'stop';
 export interface CommandResult { ops: Op[]; rest: string }
 
 interface Tok { o: string; n: string }
@@ -148,7 +153,7 @@ export function parseCommands(form: FormSchema, text: string): CommandResult {
     } else i++;
   }
   if (!hits.length && W.length && W.every((w, k) => (k === 0 ? w === 'clear' || w === 'kliyar' : ENDING.has(w)))) {
-    hits.push({ op: { op: 'clear_all' }, start: 0, end: T.length });           // "clear" / "clear karo"
+    hits.push({ op: { op: 'ask_clear' }, start: 0, end: T.length });           // "clear" / "clear karo": ask first
   }
   if (!hits.length) return { ops: [], rest: text };
 
@@ -174,4 +179,47 @@ export function parseCommands(form: FormSchema, text: string): CommandResult {
     ? ''
     : joined.replace(/\s+,/g, ',').replace(/,(\s*,)+/g, ',').replace(/^[\s,]+|[\s,]+$/g, '');
   return { ops: kept.map((h) => h.op), rest };
+}
+
+// ---------- follow-up commands ("skip", "pichla", "ruko") ----------
+// Only when they are the whole sentence (give or take "ji", "please", "karo", "baad mein bataungi"),
+// so "bas" or "baad" inside an answer never trigger them.
+const P = (list: string[]) => list.map((s) => s.split(/\s+/).map(norm));
+const FOLLOWUP: [FollowupOp, string[][]][] = [
+  ['skip', P(['skip', 'chhod', 'chod', 'chor', 'chhodo', 'chodo', 'choro', 'baad mein', 'baad me', 'bad men', 'baad',
+    'next', 'aage', 'aage badho', 'pata nahi', 'pata nahin', 'nahi pata', 'nahin pata', 'maloom nahi', 'malum nahi'])],
+  ['back', P(['pichla', 'pichhla', 'pichle', 'pichli', 'peeche', 'piche', 'wapas jao', 'vapas jao', 'wapas chalo', 'back',
+    'go back', 'previous', 'pichla sawal', 'pichle sawal'])],
+  ['stop', P(['ruko', 'ruk', 'ruk jao', 'rukiye', 'band karo', 'band', 'bas', 'bas karo', 'stop', 'rehne do', 'rahne do',
+    'rehne dijiye'])],
+];
+const POLITE = S(['ji', 'please', 'plz', 'abhi', 'isko', 'ise', 'isse', 'ye', 'yeh', 'wo', 'woh', 'to', 'ok', 'okay', 'acha', 'achha', 'sawal']);
+const TAIL = new Set([...ENDING, ...S(['jao', 'jaiye', 'jaye', 'bataungi', 'bataunga', 'batati', 'batata', 'bata', 'batayenge',
+  'dungi', 'dunga', 'hun', 'hu', 'hoon', 'hai', 'par', 'pe', 'wala', 'vala', 'wali', 'vali', 'sawal'])]);
+
+export function parseFollowup(text: string): FollowupOp | null {
+  let W = words(VE.tokenize(text) as Tok[]).map((t) => t.n);
+  while (W.length && POLITE.has(W[0])) W = W.slice(1);
+  while (W.length && POLITE.has(W[W.length - 1])) W = W.slice(0, -1);
+  if (!W.length) return null;
+  let best: { op: FollowupOp; len: number } | null = null;
+  for (const [op, phrases] of FOLLOWUP) for (const ph of phrases) {
+    if (ph.length > W.length || !ph.every((w, d) => W[d] === w)) continue;
+    if (!W.slice(ph.length).every((w) => TAIL.has(w) || POLITE.has(w))) continue;
+    if (!best || ph.length > best.len) best = { op, len: ph.length };
+  }
+  return best?.op ?? null;
+}
+
+/** Fields whose label or synonym is said in the text ("nahi, Hb 9" names hb). */
+export function namedFields(form: FormSchema, text: string): Set<string> {
+  const T = VE.tokenize(text) as Tok[];
+  const names = new Map(form.fields.map((f) => [f.id, fieldNames(f)] as [string, string[][]]));
+  const out = new Set<string>();
+  for (let i = 0; i < T.length; i++) {
+    if (T[i].n === ',') continue;
+    const f = fieldAt(T, i, names, 'start');
+    if (f) { out.add(f.field); i = f.end - 1; }
+  }
+  return out;
 }

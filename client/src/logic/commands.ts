@@ -1,5 +1,5 @@
 // Applies voice commands (clear all, clear one field, undo) to the form. Pure TypeScript: no React, no DOM.
-import type { FormSchema, FormValues, Op } from '../types';
+import type { FormField, FormSchema, FormValues, Op } from '../types';
 import { cloneSnapshot, emptySnapshot, type History, type Snapshot } from './history';
 
 export const MSG = {
@@ -11,10 +11,14 @@ export const MSG = {
 };
 
 // "BP · Blood pressure (mmHg)" -> "BP", "Hb (g/dL)" -> "Hb"
+export const labelOf = (f: FormField) => f.label.split(' · ')[0].replace(/\s*\([^)]*\)/g, '').trim();
 export function shortLabel(form: FormSchema, id: string): string {
   const f = form.fields.find((x) => x.id === id);
-  return f ? f.label.split(' · ')[0].replace(/\s*\([^)]*\)/g, '').trim() : id;
+  return f ? labelOf(f) : id;
 }
+
+/** Ops that change the form (the rest steer the follow-up conversation). */
+export const isEditOp = (o: Op) => o.op === 'clear_all' || o.op === 'clear' || o.op === 'undo';
 
 export const hasValues = (values: FormValues) =>
   Object.values(values).some((v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)));
@@ -65,7 +69,7 @@ export function applyOps(state: Snapshot, ops: Op[], history: History, form: For
 }
 
 /** Should values from the rest of the sentence merge into the form (correction) or start a fresh form? */
-export const mergeFill = (awaiting: boolean, ops: Op[], r: ApplyResult) => !r.clearedAll && (awaiting || ops.length > 0);
+export const mergeFill = (awaiting: boolean, ops: Op[], r: ApplyResult) => !r.clearedAll && (awaiting || ops.some(isEditOp));
 
 /** What to say when the sentence held only commands and no values. */
 export const commandReply = (r: ApplyResult) => r.messages.join(' ') || (r.clearedAll ? MSG.clearAll : '');

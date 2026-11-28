@@ -127,71 +127,68 @@ reading back, the voice keeps talking.
 
 ---
 
-## Problem 2: Voice follow-up for fields that are missing or unsure
+## Problem 2: Voice review for fields that are missing, unsure or wrong
 
 ### The problem
 After one sentence, some fields are often left empty (missing), filled with a guess (unsure), or not
 fillable: a dropdown value that is not an option, a date that wasn't understood, checkboxes not
-mentioned. Today the read-back mentions some of this in one long sentence, and the user has to work
-out what to say. VaaniConnect should act like a voice agent: ask about each problem field one at a
-time, listen to the answer, fill it, and move on.
+mentioned. The user should not have to work out what is wrong. One sentence fills the whole form,
+then VaaniConnect, like a voice agent, says **everything** that is missing or wrong in **one** reply.
+The user corrects it in one sentence (one field or many), the form updates, and VaaniConnect says
+what is still wrong, until nothing is left.
 
 ### Expected behaviour
-1. After a fill, build a **pending queue** in form order, required fields first. A field goes in the
-   queue if it is:
-   - **missing** and required (add `"required": true` to fields in the form JSON; for ANC: name,
-     months, bp, hb),
+1. After a fill, find the **problem fields** in form order (checkboxes nobody mentioned, such as
+   danger signs, last). A field has a problem if it is:
+   - **missing** and required (`"required": true` in the form JSON; for ANC: name, months, bp, hb),
    - **unsure** (engine status `unsure`, e.g. misheard village "Belah", only one name, BP 310/90),
    - **invalid** (dropdown value not in options, date not understood, phone with wrong digit count).
-2. Read back what was filled (short), then ask about the **first** pending field:
-   - Dropdown, 5 options or fewer: read the options. "Gaon kaunsa hai? Rampur, Ramnagar, Belha, Sirsa
-     ya Dhanpur?"
-   - Dropdown, more than 5 options: ask openly and fuzzy-match the answer.
-   - Unsure: confirm the guess. "Gaon Belha suna. Sahi hai?" Then "haan" keeps it, or the answer
-     replaces it.
-   - Number / BP / date: "BP kitna hai?" / "Agla checkup kab hai?"
-   - Checkboxes (danger signs): "Koi khatre ka lakshan? Khoon aana, tez sar dard, sujan, bukhar, ya
-     koi nahi?"
-3. While asking, **highlight and scroll to** that field on screen.
-4. When the question finishes speaking, **start listening automatically** (use the TTS `onend`
-   callback). The tap-to-speak mic still works.
-5. The answer is understood **in the context of the asked field**: "Rampur" alone fills village,
-   "ek sau tees by nabbe" alone fills BP, "paanch December" alone fills the date. The user does
-   not have to say the label again.
-6. Fill, check the value, then move to the next pending field. When the queue is empty, give a short
-   summary and ask "Sahi hai?". "haan" means confirmed, and the user still presses Submit
-   (never auto-submit).
-7. Commands during the follow-up:
-   - "skip", "chhod do", "baad mein" leave the field for now and move on.
-   - "pichla", "wapas jao" go back to the previous field.
-   - "ruko", "band karo", "bas" stop the follow-up. The form stays as it is.
-   - A full correction for **another** field still works ("nahi, Hb 9").
-   - Problem 1 commands (clear all, undo) still work.
-8. If an answer isn't understood **twice** for the same field, say "Isse haath se bhar dijiye",
-   keep it highlighted and move on.
-9. **Barge-in:** if the user speaks while a question is being read, stop the TTS and listen.
+2. Read back what was filled correctly (short), then name **all** problems in one reply:
+   "Gaon Belha suna, sahi hai? BP 130 suna, neeche wala number nahi mila. Garbh ke mahine aur Hb
+   nahi mile. Khatre ke lakshan bhi bataiye." Guesses first. At most 4 fields are spoken; with more,
+   add "Baaki screen par dekhiye."
+3. **Highlight all** problem fields on screen and scroll to the first.
+4. When the reply finishes speaking, **start listening automatically** (TTS `onend`). The tap-to-speak
+   mic still works.
+5. The correction is a normal sentence and can fix **many fields at once**: "BP 130 by 90, saat
+   mahine, Hb 9, koi lakshan nahi". Values merge into the form. Fields that are already fine change
+   only when the sentence names them ("naam Rekha Devi"), so leftover words don't replace the name.
+6. "haan" accepts the guesses that were read out ("Gaon Belha suna, sahi hai?"). "haan, BP 130 by 90"
+   accepts them **and** applies the correction.
+7. **One problem left:** ask that field's own question ("Gaon kaunsa hai? Rampur, Ramnagar, Belha,
+   Sirsa ya Dhanpur?") and read a short answer as its value: "Rampur", "nabbe" (after "BP 130 suna"),
+   "paanch December". "nahi" to a guess reads the options.
+8. Nothing left: "Sab bhar gaya. Sahi hai?". "haan" means confirmed, and the user still presses
+   Submit (never auto-submit). A correction here is applied and "Sahi hai?" is asked again.
+9. Commands during the review:
+   - "ruko", "band karo", "bas", "baad mein" stop the review. The form stays as it is; a later
+     correction carries on.
+   - Problem 1 commands (clear all, undo) still work. Bare "clear karo" asks "Poora form clear karun?"
+     first.
+10. If **two sentences in a row** fix nothing, say "Baaki haath se bhar dijiye", mark the fields left
+    for hand filling and stop listening.
+11. **Barge-in:** if the user speaks while VaaniConnect is talking, stop the TTS and listen.
 
-### Suggested design
-- **Server:** an endpoint or option to extract for **one** field, e.g.
-  `POST /api/extract {form, text, focusField}`. When `focusField` is set, interpret the whole text as
-  that field's value. Reuse `coerce()` / `matchOption` / `dateFrom` / the BP parser, and
-  `isYes` for "haan". It still returns other fields if the text clearly names them (correction).
-- **Client:** `client/src/logic/followup.ts`, a pure state machine:
-  `idle → listening → filling → asking(fieldId, tries) → confirming → done`, with functions like
-  `buildQueue(form, values, status)`, `questionFor(field, value, status)` (returns the Hindi question
-  text), and `next(state, event)`. Keep React only in `App.tsx`/`VoicePanel.tsx`.
+### Design (as built)
+- **Server:** `POST /api/extract {form, text, followup, locked, focusField, focusValue}`.
+  `followup`: "ruko", a plain "haan" / "nahi", and "haan, <correction>" are understood. `locked`:
+  fields that are fine, changed only when named. `focusField`: the one problem left, so a short
+  answer is its value (`server/src/engine/focus.ts`).
+- **Client:** `client/src/logic/followup.ts`, a pure state machine
+  `idle → reviewing → (askClear | paused) → done`, with `problemOf`, `buildQueue`,
+  `problemSummary` (the one spoken list), `questionFor` (one field's question) and
+  `next(state, event)`. React stays in `App.tsx` / `VoicePanel.tsx`.
 - **TTS:** `speak(text, {onEnd})` so the app knows when to start listening.
-- **Field order:** follow form order, not queue order, when going "pichla".
 
 ### Acceptance tests (at least)
-- `buildQueue` after "Sunita Devi Belah BP 130" on ANC: unsure village (Belah→Belha), then missing
-  months and Hb, in form order. BP with no lower number is unsure.
-- `questionFor` reads options when there are 5 or fewer, asks openly when there are more, and
-  confirms the guess when unsure.
-- Focused extraction: "Rampur" (village) gives Rampur, "ek sau tees by nabbe" (bp) gives 130/90,
-  "paanch December" (next) gives a date, "haan" on an unsure field keeps the guess, "sar dard aur
-  sujan" (signs) gives [headache, swelling], "koi nahi" gives [].
-- State machine: skip / back / stop / two failed tries / an empty queue goes to confirming.
+- Problem fields after "Sunita Devi Belah BP 130" on ANC: unsure village (Belah→Belha), missing
+  months, BP with no lower number, missing Hb, danger signs last. All named in one reply.
+- One correction sentence fixes several fields; only what is still wrong is named next.
+- "haan" accepts the guesses read out; "haan, <correction>" does both.
+- One problem left: short answers fill it ("Rampur", "ek sau tees by nabbe", "paanch December",
+  "sar dard aur sujan", "koi nahi").
+- Locked fields are not replaced by leftover words ("sar dard" does not become the name).
+- Two sentences that fix nothing → hand filling; "ruko" stops; an empty list → "Sahi hai?".
 - Never calls submit.
 
 ---
@@ -217,7 +214,7 @@ Problems 1 and 2.
   Radio groups become dropdowns.
 - **Filler:** set values with the browser's **native value setter**, then fire `input` and `change`
   events. Without that, React/Vue/Angular forms ignore the change. Then **read every field back**
-  and report filled / unsure / failed. The failed list feeds Problem 2's follow-up.
+  and report filled / unsure / failed. The failed list feeds Problem 2's voice review.
 - **Side panel:** mic and typing box. It calls the server and sends scan/fill messages to the tab.
 - **Engine upgrades real web forms need** (in `engine.js`):
   - an `email` field type: "rahul dot sharma at the rate gmail dot com" → rahul.sharma@gmail.com;

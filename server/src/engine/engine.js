@@ -638,6 +638,10 @@ const VE = (() => {
       "sab theek",
       "sab normal",
       "koi taklif nahi",
+      "koi lakshan nahi",
+      "koi lakshan nahin",
+      "lakshan nahi",
+      "koi khatra nahi",
     ]),
   };
   const NAME_SKIP = S([

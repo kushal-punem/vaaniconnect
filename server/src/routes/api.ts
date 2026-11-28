@@ -14,12 +14,18 @@ api.get('/status', (_req, res) => res.json({ ok: true, engines: engines() }));
 api.get('/forms', (_req, res) => res.json(loadForms()));
 
 // Sentence + form -> voice commands + field values. Built-in engine needs no key.
+// With focusField, the sentence answers the one problem left. With locked, fields that are fine change only when named.
 api.post('/extract', (req, res) => {
-  const { formId, text, form } = req.body as { formId?: string; text?: string; form?: FormSchema };
+  const { formId, text, form, focusField, focusValue, followup, locked } = req.body as {
+    formId?: string; text?: string; form?: FormSchema; focusField?: string; focusValue?: string; followup?: boolean; locked?: unknown;
+  };
   const schema = form ?? (formId ? getForm(formId) : undefined);
   if (!schema) return res.status(404).json({ error: 'Form not found' });
   if (!text || !text.trim()) return res.status(400).json({ error: 'No text provided' });
-  res.json(extractWithCommands(schema, text));
+  res.json(extractWithCommands(schema, text, {
+    focusField, focusValue, followup,
+    locked: Array.isArray(locked) ? locked.filter((x): x is string => typeof x === 'string') : undefined,
+  }));
 });
 
 // Commands only, for live detection on the interim transcript while the user is still speaking.

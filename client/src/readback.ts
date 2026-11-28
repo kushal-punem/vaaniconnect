@@ -31,7 +31,8 @@ export const riskText = (risks: string[]) =>
   risks.length ? `Dhyan dein: ${risks.join(', ')}. Aaj hi ANM ya PHC ko refer karein.` : '';
 
 // The sentence VaaniConnect says back. `only` = ids changed by a correction.
-export function readBack(form: FormSchema, v: FormValues, results: Record<string, FieldResult>, risks: string[], only?: string[]): string {
+// `brief`: just what was filled (and risks). The voice follow-up asks about unsure / missing fields one by one.
+export function readBack(form: FormSchema, v: FormValues, results: Record<string, FieldResult>, risks: string[], only?: string[], opts: { brief?: boolean } = {}): string {
   const has = (id: string) => (!only || only.includes(id)) && v[id] !== undefined && v[id] !== '' && !(Array.isArray(v[id]) && !v[id].length && id !== 'signs');
   const parts: string[] = [];
   if (form.engine === 'anc') {
@@ -49,6 +50,10 @@ export function readBack(form: FormSchema, v: FormValues, results: Record<string
     if (has('next')) parts.push(`Agla checkup ${fmtDate(String(v.next))}`);
   } else {
     for (const f of form.fields) if (has(f.id)) parts.push(`${f.label} ${f.type === 'date' ? fmtDate(String(v[f.id])) : v[f.id]}`);
+  }
+  if (opts.brief) {
+    const t = parts.length ? parts.map(cap).join('. ') + (only ? ' kar diya.' : '.') : '';
+    return [t, risks.length ? riskText(risks) : ''].filter(Boolean).join(' ');
   }
   let t = (parts.map(cap).join('. ') || 'Kuch samajh nahi aaya') + (only ? ' kar diya.' : '.');
   const unsure = Object.entries(results).filter(([, r]) => r.status === 'unsure' && r.note).map(([, r]) => r.note);

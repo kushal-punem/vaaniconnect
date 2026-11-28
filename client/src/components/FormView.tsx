@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { FormSchema, FormStatus, FormValues } from '../types';
 
 interface Props {
@@ -6,12 +7,26 @@ interface Props {
   status: FormStatus;
   popKey: string;
   onChange: (id: string, value: string | string[]) => void;
+  /** Fields VaaniConnect just named as missing / unsure / invalid: highlighted, the first scrolled into view. */
+  marks?: string[];
+  /** Fields left for hand filling: "Haath se bhariye". */
+  hand?: string[];
 }
 
+const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // Renders any form from its JSON schema. Fields light up green / yellow / grey after voice fill.
-export function FormView({ form, values, status, popKey, onChange }: Props) {
+export function FormView({ form, values, status, popKey, onChange, marks = [], hand = [] }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const first = marks[0];
+  const key = marks.join(',');
+  useEffect(() => {
+    if (!first) return;
+    box.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(first)}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: REDUCED ? 'auto' : 'smooth' });
+  }, [first, key]);
   return (
-    <div className="fields">
+    <div className="fields" ref={box}>
       {form.fields.map((f) => {
         const st = status[f.id];
         const val = values[f.id];
@@ -53,7 +68,8 @@ export function FormView({ form, values, status, popKey, onChange }: Props) {
           );
         }
         return (
-          <div key={f.id} className={`f ${f.type === 'checkboxes' ? 'wide' : ''} ${popKey === f.id ? 'pop' : ''}`} data-s={st?.status}>
+          <div key={f.id} data-id={f.id} data-s={st?.status} aria-invalid={marks.includes(f.id) || undefined}
+            className={`f ${f.type === 'checkboxes' ? 'wide' : ''} ${popKey === f.id ? 'pop' : ''} ${marks.includes(f.id) ? 'ask' : ''} ${hand.includes(f.id) ? 'hand' : ''}`}>
             {f.type === 'checkboxes' || f.type === 'bp' ? <span className="lab">{f.label}</span> : <label htmlFor={id}>{f.label}</label>}
             {input}
             <div className="note">{st?.note}</div>

@@ -11,9 +11,13 @@ const v = (r: Record<string, { value: unknown }>, k: string) => r[k]?.value;
 describe('clear all', () => {
   it.each([
     'clear all', 'sab clear karo', 'sab hata do', 'sab mita do', 'reset', 'start over', 'shuru se',
-    'phir se shuru karo', 'sab kuch hata do', 'form clear karo', 'clear karo',
+    'phir se shuru karo', 'sab kuch hata do', 'form clear karo',
   ])('"%s" clears everything', (t) => {
     expect(parseCommands(ANC, t)).toEqual({ ops: [{ op: 'clear_all' }], rest: '' });
+  });
+
+  it.each(['clear', 'clear karo', 'क्लियर करो'])('bare "%s" asks first instead of clearing', (t) => {
+    expect(parseCommands(ANC, t)).toEqual({ ops: [{ op: 'ask_clear' }], rest: '' });
   });
 
   it.each(['सब क्लियर करो', 'सब हटा दो', 'सब मिटा दो', 'शुरू से', 'फिर से शुरू करो'])('Devanagari "%s"', (t) => {
