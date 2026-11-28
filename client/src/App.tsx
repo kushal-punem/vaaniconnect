@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from './api';
 import type { Engines, FieldResult, FormSchema, FormStatus, FormValues } from './types';
 import { FormView } from './components/FormView';
@@ -6,7 +6,10 @@ import { VoicePanel } from './components/VoicePanel';
 import { StatusPanel } from './components/StatusPanel';
 import { Register } from './components/Register';
 import { ancRisks, readBack, riskText, toInput } from './readback';
-import { speak } from './voice/tts';
+import { speak, stopSpeaking } from './voice/tts';
+import { createHistory, emptySnapshot, type Snapshot } from './logic/history';
+import { applyOps, commandReply, hasValues, mergeFill, MSG, prefixForFill } from './logic/commands';
+import { createLiveClear } from './logic/live';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,21 +38,63 @@ export default function App() {
   const form = useMemo(() => forms.find((f) => f.id === tab), [forms, tab]);
   const risks = form?.engine === 'anc' ? ancRisks(values) : [];
 
+  // Latest state for callbacks that outlive a render (speech recognition handlers, timers)
+  const live = useRef({ values, status, awaiting, form });
+  live.current = { values, status, awaiting, form };
+  const [history] = useState(() => createHistory());
+  const snapshot = (): Snapshot => ({ values: live.current.values, status: live.current.status });
+  const commit = (s: Snapshot) => {
+    live.current = { ...live.current, values: s.values, status: s.status };
+    setValues(s.values); setStatus(s.status);
+  };
+
+  // While the user is still speaking: "sab clear karo" in the interim text clears the form at once.
+  // Text only, no voice: the mic is open and would hear it.
+  const [liveClear] = useState(() => createLiveClear({
+    detect: async (t) => {
+      const f = live.current.form;
+      return Boolean(f && (await api.commands(f, t)).ops.some((o) => o.op === 'clear_all'));
+    },
+    onClear: () => {
+      if (hasValues(live.current.values)) history.push(snapshot());
+      commit(emptySnapshot());
+      setAwaiting(false);
+      setSay(MSG.liveClear);
+    },
+  }));
+
   const tell = (text: string) => { setSay(text); if (readAloud) speak(text); };
-  const clear = () => { setValues({}); setStatus({}); setSay(''); setHeard(''); setAwaiting(false); };
-  const switchTab = (id: string) => { if (id !== 'register') clear(); setTab(id); };
+  const clear = () => { commit(emptySnapshot()); setSay(''); setHeard(''); setAwaiting(false); };
+  const clearButton = () => { if (hasValues(values)) history.push(snapshot()); clear(); };
+  const switchTab = (id: string) => { if (id !== 'register') { clear(); history.reset(); } setTab(id); };
 
   async function handleText(text: string) {
     if (!form || !text.trim()) return;
+    const clearedLive = liveClear.finish();
+    stopSpeaking();
     setHeard(text);
     try {
       const res = await api.extract(form, text);
-      if (res.confirm && awaiting) { setAwaiting(false); tell('Theek hai. Form bhar diya. Check karke Submit dabaayein.'); return; }
+      const ops = res.ops ?? [];
+      const { awaiting } = live.current;
+      if (!ops.length && !clearedLive && res.confirm && awaiting) { setAwaiting(false); tell('Theek hai. Form bhar diya. Check karke Submit dabaayein.'); return; }
+      const before = clearedLive ? emptySnapshot() : snapshot();
+      const applied = applyOps(before, ops, history, form, clearedLive);
       const ids = Object.keys(res.values);
-      if (!ids.length) { tell('Awaaz saaf nahi aayi ya kuch samajh nahi aaya. Phone paas rakh kar phir se boliye.'); return; }
-      const correcting = awaiting;
-      const next: FormValues = correcting ? { ...values } : {};
-      const nextStatus: FormStatus = correcting ? { ...status } : {};
+      if (!ids.length) {
+        if (ops.length || clearedLive) {
+          commit(applied.state);
+          setAwaiting(!applied.clearedAll && hasValues(applied.state.values));
+          tell(commandReply(applied));
+          return;
+        }
+        tell('Awaaz saaf nahi aayi ya kuch samajh nahi aaya. Phone paas rakh kar phir se boliye.');
+        return;
+      }
+      const correcting = mergeFill(awaiting, ops, applied);
+      if (!applied.saved) history.push(applied.state);   // one undo step per sentence
+      const next: FormValues = correcting ? { ...applied.state.values } : {};
+      const nextStatus: FormStatus = correcting ? { ...applied.state.status } : {};
       // fill one field at a time, in form order, for the "filling itself" effect
       for (const f of form.fields) {
         const r: FieldResult | undefined = res.values[f.id];
@@ -59,9 +104,9 @@ export default function App() {
         setValues({ ...next }); setStatus({ ...nextStatus }); setPopKey(f.id);
         if (!REDUCED) await wait(160);
       }
-      setValues(next); setStatus(nextStatus); setPopKey('');
+      commit({ values: next, status: nextStatus }); setPopKey('');
       const r = form.engine === 'anc' ? ancRisks(next) : [];
-      tell(readBack(form, next, res.values, r, correcting ? ids : undefined));
+      tell([...prefixForFill(applied), readBack(form, next, res.values, r, correcting ? ids : undefined)].join(' '));
       setAwaiting(true);
     } catch (e) {
       tell('Server se jawab nahi aaya. Phir se koshish karein.');
@@ -77,6 +122,7 @@ export default function App() {
     const saved = await api.submit({ formId: form.id, formTitle: form.title.split(' · ').pop() || form.title, name: String(values[nameField.id] || ''), details, risks });
     setSubmissions((s) => [...s, saved]);
     clear();
+    history.reset();
     setToast('Submitted by you and saved to the register');
     setTimeout(() => setToast(''), 2600);
   }
@@ -118,11 +164,12 @@ export default function App() {
                 onChange={(id, v) => { setValues((s) => ({ ...s, [id]: v })); setStatus((s) => ({ ...s, [id]: { status: 'ok' } })); }} />
               <div className="actions">
                 <small>Fields fill from your voice. You can still edit any field by hand.</small>
-                <button className="btn" type="button" onClick={clear}>Clear</button>
+                <button className="btn" type="button" onClick={clearButton}>Clear</button>
                 <button className={`btn primary ${!awaiting && canSubmit ? 'go' : ''}`} type="button" disabled={!canSubmit} onClick={handleSubmit}>Submit</button>
               </div>
             </section>
-            <VoicePanel heard={heard} setHeard={setHeard} onText={handleText} samples={form.samples || []} correction={form.correctionSample}
+            <VoicePanel heard={heard} setHeard={setHeard} onText={handleText}
+              onListenStart={liveClear.start} onInterim={liveClear.interim} onListenEnd={liveClear.finish} samples={form.samples || []} correction={form.correctionSample}
               awaiting={awaiting} say={say} readAloud={readAloud} setReadAloud={setReadAloud}
               onYes={() => { setAwaiting(false); tell('Theek hai. Form bhar diya. Check karke Submit dabaayein.'); }}>
               <StatusPanel engines={engines} />

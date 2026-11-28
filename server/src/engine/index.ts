@@ -1,7 +1,11 @@
 // Typed wrapper around the built-in Hinglish engine (engine.js).
 // Team B: split engine.js into normalize.ts, numbers.ts, dates.ts, matcher.ts and extract.ts over time.
+import { parseCommands, type Op } from './commands';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const VE = require('./engine.js');
+
+export type { Op } from './commands';
+export { parseCommands };
 
 export type FieldStatus = 'ok' | 'unsure' | 'missing';
 export interface FieldResult { value: unknown; status: FieldStatus; note?: string; label?: string; sys?: number; dia?: number | null }
@@ -23,3 +27,21 @@ export function risks(form: FormSchema, values: Record<string, FieldResult>): st
 }
 
 export const isYes = (text: string): boolean => VE.isYes(text);
+
+export interface ExtractResponse {
+  confirm: boolean;
+  values: Record<string, FieldResult>;
+  risks: string[];
+  engine?: string;
+  ops: Op[];
+  rest: string;
+}
+
+// Commands first ("sab clear karo", "BP hata do", "undo"), then extract only from what is left.
+// The response keeps the old fields (confirm, values, risks, engine) and adds `ops` and `rest`.
+export function extractWithCommands(form: FormSchema, text: string): ExtractResponse {
+  const { ops, rest } = parseCommands(form, text);
+  if (!ops.length && isYes(text)) return { confirm: true, values: {}, risks: [], ops, rest };
+  const values = rest.trim() ? extract(form, rest) : {};
+  return { confirm: false, values, risks: risks(form, values), engine: 'builtin', ops, rest };
+}

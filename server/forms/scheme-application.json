@@ -11,7 +11,7 @@
   "fields": [
     { "id": "name", "label": "Naam", "type": "text", "syn": ["name"] },
     { "id": "age", "label": "Umar", "type": "number", "syn": ["age", "umr"] },
-    { "id": "village", "label": "Gaon", "type": "dropdown", "options": ["Belha", "Rampur", "Sirsa"], "syn": ["village"] },
+    { "id": "village", "label": "Gaon", "type": "dropdown", "options": ["Belha", "Rampur", "Sirsa"], "syn": ["village", "ganv"] },
     { "id": "mobile", "label": "Mobile", "type": "phone", "syn": ["phone", "mobile number"] },
     { "id": "scheme", "label": "Yojana", "type": "dropdown", "options": ["PM-Kisan", "Ujjwala", "Ration card"], "syn": ["scheme"] },
     { "id": "date", "label": "Tarikh", "type": "date", "syn": ["date"] }

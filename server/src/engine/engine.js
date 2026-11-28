@@ -933,6 +933,7 @@ const VE = (() => {
     tokenize,
     norm,
     numberAt,
+    lev,
     extractANC,
     riskANC,
     extractGeneric,

@@ -23,7 +23,11 @@ export interface FormSchema {
 
 export interface FieldResult { value: unknown; status: FieldStatus; note?: string; label?: string; sys?: number; dia?: number | null }
 
-export interface ExtractResponse { confirm: boolean; values: Record<string, FieldResult>; risks: string[] }
+// Voice commands found in the sentence, in spoken order (only those after the last clear-all)
+export type Op = { op: 'clear_all' } | { op: 'clear'; field: string } | { op: 'undo' };
+
+export interface ExtractResponse { confirm: boolean; values: Record<string, FieldResult>; risks: string[]; ops?: Op[]; rest?: string }
+export interface CommandsResponse { ops: Op[]; rest: string }
 
 // What the form currently shows: text for inputs, string[] for checkboxes
 export type FormValues = Record<string, string | string[]>;

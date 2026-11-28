@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { engines } from '../config';
 import { loadForms, getForm } from '../forms';
-import { extract, risks, isYes, type FormSchema } from '../engine';
+import { extractWithCommands, parseCommands, type FormSchema } from '../engine';
 
 export const api = Router();
 
@@ -13,15 +13,21 @@ api.get('/status', (_req, res) => res.json({ ok: true, engines: engines() }));
 // All forms (schemas)
 api.get('/forms', (_req, res) => res.json(loadForms()));
 
-// Sentence + form -> field values. Built-in engine needs no key.
+// Sentence + form -> voice commands + field values. Built-in engine needs no key.
 api.post('/extract', (req, res) => {
   const { formId, text, form } = req.body as { formId?: string; text?: string; form?: FormSchema };
   const schema = form ?? (formId ? getForm(formId) : undefined);
   if (!schema) return res.status(404).json({ error: 'Form not found' });
   if (!text || !text.trim()) return res.status(400).json({ error: 'No text provided' });
-  if (isYes(text)) return res.json({ confirm: true, values: {}, risks: [] });
-  const values = extract(schema, text);
-  res.json({ confirm: false, values, risks: risks(schema, values), engine: 'builtin' });
+  res.json(extractWithCommands(schema, text));
+});
+
+// Commands only, for live detection on the interim transcript while the user is still speaking.
+api.post('/commands', (req, res) => {
+  const { formId, text, form } = req.body as { formId?: string; text?: string; form?: FormSchema };
+  const schema = form ?? (formId ? getForm(formId) : undefined);
+  if (!schema) return res.status(404).json({ error: 'Form not found' });
+  res.json(parseCommands(schema, text || ''));
 });
 
 // Speech-to-text on the server via Wispr Flow (only when a key is set).

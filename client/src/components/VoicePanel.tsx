@@ -6,6 +6,12 @@ interface Props {
   heard: string;
   setHeard: (t: string) => void;
   onText: (text: string) => void;
+  /** The mic opened (a new utterance). */
+  onListenStart?: () => void;
+  /** Interim transcript while the user is still speaking. */
+  onInterim?: (text: string) => void;
+  /** The mic closed. */
+  onListenEnd?: () => void;
   samples: string[];
   correction?: string;
   awaiting: boolean;
@@ -26,16 +32,22 @@ export function VoicePanel(p: Props) {
   const start = () => {
     if (!speechSupported) return;
     if (listening) { rec.current?.stop(); return; }
-    stopSpeaking();
+    stopSpeaking();                       // barge-in: tapping the mic silences the read-back at once
     setListening(true);
+    p.onListenStart?.();
+    let spoke = false;
     rec.current = listen({
-      onInterim: p.setHeard,
+      onInterim: (t) => {
+        if (!spoke) { spoke = true; stopSpeaking(); }   // barge-in: the user started talking
+        p.setHeard(t);
+        p.onInterim?.(t);
+      },
       onFinal: (t) => { setTyped(t); p.onText(t); },
       onError: (e) => {
         if (e === 'not-allowed' || e === 'service-not-allowed') setMicNote('Microphone blocked. Allow mic access, open the app on localhost or HTTPS in Chrome, or type below.');
         if (e === 'no-speech') setMicNote('No voice heard. Hold the phone closer and try again.');
       },
-      onEnd: () => setListening(false),
+      onEnd: () => { setListening(false); p.onListenEnd?.(); },
     });
   };
 
@@ -52,7 +64,7 @@ export function VoicePanel(p: Props) {
     return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); };
   });
 
-  const send = (t: string) => { setTyped(t); p.onText(t); };
+  const send = (t: string) => { stopSpeaking(); setTyped(t); p.onText(t); };
 
   return (
     <aside className="card voice">
@@ -62,7 +74,7 @@ export function VoicePanel(p: Props) {
         </button>
         <div>
           <b>{listening ? 'Listening… boliye' : p.awaiting ? 'Say "haan" or correct a field' : 'Tap and speak one sentence'}</b>
-          <span>Or hold the Space bar. Hindi, English or both.</span>
+          <span>Or hold the Space bar. Hindi, English or both. Say “sab clear karo” to start again, “undo” to go back.</span>
         </div>
       </div>
       <div className="heard">{p.heard || <em>What you say appears here…</em>}</div>
