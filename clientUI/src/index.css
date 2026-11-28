@@ -3,11 +3,11 @@
 @keyframes micPulse {
   0% {
     transform: scale(0.85);
-    opacity: 0.55;
+    opacity: 0.65;
   }
 
   60% {
-    opacity: 0.22;
+    opacity: 0.25;
   }
 
   100% {
@@ -20,15 +20,20 @@
   position: absolute;
   inset: 12px;
   border-radius: 9999px;
-  background: rgb(220 38 38 / 0.28);
   pointer-events: none;
+  background: #a9d9bf;
   animation: micPulse 2s ease-out infinite;
 }
 
-.mic-pulse:nth-child(2) {
+.mic-pulse-one {
+  animation-delay: 0s;
+}
+
+.mic-pulse-two {
+  background: #c5e6d3;
   animation-delay: 0.65s;
 }
 
-.mic-pulse:nth-child(3) {
+.mic-pulse-three {
   animation-delay: 1.3s;
 }

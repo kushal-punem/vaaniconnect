@@ -12,7 +12,7 @@ export interface ListenHandlers {
   onEnd: () => void;
 }
 
-export function listen(h: ListenHandlers, lang = "hi-IN") {
+export function listen(h: ListenHandlers, lang = "en-IN") {
   if (!SR) {
     h.onError("not-supported");
     return { stop() {} };
@@ -21,7 +21,7 @@ export function listen(h: ListenHandlers, lang = "hi-IN") {
   const rec = new SR();
   rec.lang = lang;
   rec.interimResults = true;
-  rec.continuous = false;
+  rec.continuous = true;
   
   let finalText = "";
   

@@ -12,8 +12,8 @@ interface Props {
 function ANCForm({ form, values, status, popKey, onChange }: Props) {
   return (
     <section>
-      <div className="mb-6">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-green-700">
+      <div className="mb-5">
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-green-700">
           Antenatal home visit
         </p>
 
@@ -21,88 +21,95 @@ function ANCForm({ form, values, status, popKey, onChange }: Props) {
           {form.title}
         </h2>
 
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
+        <p className="mt-1.5 text-sm leading-5 text-gray-500">
           {form.subtitle}
         </p>
       </div>
 
-      <div className="space-y-5">
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5">
-            <h3 className="text-base font-semibold text-gray-900">
-              Beneficiary & visit details
-            </h3>
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="mb-5">
+          <h3 className="text-base font-semibold text-gray-900">
+            Beneficiary & visit details
+          </h3>
 
-            <p className="mt-1 text-sm text-gray-500">
-              Enter or capture the antenatal visit information.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            {form.fields
-              .filter((field) =>
-                ["name", "village", "months"].includes(field.id),
-              )
-              .map((field) => (
-                <FormField
-                  key={field.id}
-                  field={field}
-                  value={values[field.id]}
-                  status={status[field.id]}
-                  popKey={popKey}
-                  onChange={onChange}
-                />
-              ))}
-          </div>
+          <p className="mt-1 text-sm text-gray-500">
+            Enter or capture the antenatal visit information.
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5">
-            <h3 className="text-base font-semibold text-gray-900">
-              Clinical observations
-            </h3>
+        <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+          <FormField
+            field={form.fields.find((field) => field.id === "name")!}
+            value={values.name}
+            status={status.name}
+            popKey={popKey}
+            onChange={onChange}
+          />
 
-            <p className="mt-1 text-sm text-gray-500">
-              Record the observations from the visit.
-            </p>
-          </div>
+          <FormField
+            field={form.fields.find((field) => field.id === "village")!}
+            value={values.village}
+            status={status.village}
+            popKey={popKey}
+            onChange={onChange}
+          />
 
-          <div className="space-y-4">
-            {form.fields
-              .filter((field) => ["bp", "hb", "ifa", "td"].includes(field.id))
-              .map((field) => (
-                <FormField
-                  key={field.id}
-                  field={field}
-                  value={values[field.id]}
-                  status={status[field.id]}
-                  popKey={popKey}
-                  onChange={onChange}
-                />
-              ))}
-          </div>
-        </div>
+          <FormField
+            field={form.fields.find((field) => field.id === "months")!}
+            value={values.months}
+            status={status.months}
+            popKey={popKey}
+            onChange={onChange}
+          />
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5">
-            <h3 className="text-base font-semibold text-gray-900">
-              Follow-up & danger signs
-            </h3>
-          </div>
+          <FormField
+            field={form.fields.find((field) => field.id === "bp")!}
+            value={values.bp}
+            status={status.bp}
+            popKey={popKey}
+            onChange={onChange}
+          />
 
-          <div className="space-y-4">
-            {form.fields
-              .filter((field) => ["next", "signs"].includes(field.id))
-              .map((field) => (
-                <FormField
-                  key={field.id}
-                  field={field}
-                  value={values[field.id]}
-                  status={status[field.id]}
-                  popKey={popKey}
-                  onChange={onChange}
-                />
-              ))}
+          <FormField
+            field={form.fields.find((field) => field.id === "hb")!}
+            value={values.hb}
+            status={status.hb}
+            popKey={popKey}
+            onChange={onChange}
+          />
+
+          <FormField
+            field={form.fields.find((field) => field.id === "ifa")!}
+            value={values.ifa}
+            status={status.ifa}
+            popKey={popKey}
+            onChange={onChange}
+          />
+
+          <FormField
+            field={form.fields.find((field) => field.id === "td")!}
+            value={values.td}
+            status={status.td}
+            popKey={popKey}
+            onChange={onChange}
+          />
+
+          <FormField
+            field={form.fields.find((field) => field.id === "next")!}
+            value={values.next}
+            status={status.next}
+            popKey={popKey}
+            onChange={onChange}
+          />
+
+          <div className="sm:col-span-2">
+            <FormField
+              field={form.fields.find((field) => field.id === "signs")!}
+              value={values.signs}
+              status={status.signs}
+              popKey={popKey}
+              onChange={onChange}
+            />
           </div>
         </div>
       </div>
