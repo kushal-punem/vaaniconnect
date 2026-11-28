@@ -150,29 +150,38 @@ function VoiceSidebar({
         <div className="p-6">
           {/* Microphone */}
           <div className="flex flex-col items-center">
-            <button
-              type="button"
-              onClick={start}
-              aria-label="Tap to speak"
-              className={`flex h-24 w-24 items-center justify-center rounded-full text-white shadow-lg transition ${
-                listening
-                  ? "scale-105 bg-red-500 hover:bg-red-600"
-                  : "bg-green-600 hover:bg-green-700"
-              }`}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                className="h-9 w-9"
+            <div className="relative flex h-32 w-32 items-center justify-center">
+              {listening && (
+                <>
+                  <span className="mic-pulse" />
+                  <span className="mic-pulse" />
+                  <span className="mic-pulse" />
+                </>
+              )}
+              <button
+                type="button"
+                onClick={start}
+                aria-label="Tap to speak"
+                className={`flex h-24 w-24 items-center justify-center rounded-full text-white shadow-lg transition ${
+                  listening
+                    ? "scale-105 bg-red-500 hover:bg-red-600"
+                    : "bg-green-600 hover:bg-green-700"
+                }`}
               >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0" />
-                <path d="M12 18v3" />
-              </svg>
-            </button>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  className="h-9 w-9"
+                >
+                  <rect x="9" y="3" width="6" height="11" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0" />
+                  <path d="M12 18v3" />
+                </svg>
+              </button>
+            </div>
 
             <p className="mt-5 text-sm font-medium text-gray-900">
               {listening
@@ -312,7 +321,7 @@ function VoiceSidebar({
             </p>
           )}
         </div>
-        
+
         <StatusPanel engines={engines} />
       </div>
     </aside>

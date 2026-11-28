@@ -35,8 +35,8 @@ function App() {
   const [readAloud, setReadAloud] = useState(true);
 
   const [submissions, setSubmissions] = useState<api.Submission[]>([]);
-  const [toast, setToast] = useState("");
   const [error, setError] = useState("");
+  const [showSuccess, setShowSuccess] = useState(false);
 
   useEffect(() => {
     api
@@ -167,8 +167,6 @@ function App() {
     }
   }
 
-  void handleText;
-
   async function handleSubmit() {
     if (!form) {
       return;
@@ -204,14 +202,12 @@ function App() {
     });
 
     setSubmissions((s) => [...s, saved]);
+    setShowSuccess(true);
+  }
 
+  function handleNewForm() {
     clear();
-
-    setToast("Submitted by you and saved to the register");
-
-    setTimeout(() => {
-      setToast("");
-    }, 2600);
+    setShowSuccess(false);
   }
 
   const canSubmit = Object.values(values).some((v) =>
@@ -352,12 +348,50 @@ function App() {
         )}
       </main>
 
-      {toast && (
+      {showSuccess && (
         <div
-          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-gray-900 px-5 py-3 text-sm font-medium text-white shadow-lg"
-          role="status"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4 backdrop-blur-sm"
+          onClick={handleNewForm}
         >
-          {toast}
+          <div
+            className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
+              <svg
+                className="h-8 w-8 text-green-600"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 12l4 4L19 6" />
+              </svg>
+            </div>
+
+            <h2 className="mt-5 text-xl font-semibold text-gray-900">
+              Entry saved successfully
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              The form entry has been saved successfully. You can now start a
+              new form.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleNewForm}
+              className="mt-6 w-full rounded-xl bg-gray-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-gray-800"
+            >
+              New Form
+            </button>
+
+            <p className="mt-3 text-xs text-gray-400">
+              Click outside to start a new form
+            </p>
+          </div>
         </div>
       )}
     </div>

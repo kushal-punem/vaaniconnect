@@ -1,1 +1,34 @@
 @import "tailwindcss";
+
+@keyframes micPulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+
+  60% {
+    opacity: 0.22;
+  }
+
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.mic-pulse {
+  position: absolute;
+  inset: 12px;
+  border-radius: 9999px;
+  background: rgb(220 38 38 / 0.28);
+  pointer-events: none;
+  animation: micPulse 2s ease-out infinite;
+}
+
+.mic-pulse:nth-child(2) {
+  animation-delay: 0.65s;
+}
+
+.mic-pulse:nth-child(3) {
+  animation-delay: 1.3s;
+}
