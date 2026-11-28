@@ -14,10 +14,9 @@ interface Props {
 
 function FormField({ field, value, status, popKey, onChange }: Props) {
   const inputId = `f-${field.id}`;
-  const fieldStatus = status?.status;
 
   const inputClass = `
-    w-full rounded-xl border border-[#C5E6D3] bg-white px-4 py-3 text-sm text-[#214D3B]
+    w-full rounded-lg border border-[#C5E6D3] bg-white px-3 py-2 text-xs text-[#214D3B]
     outline-none transition
     placeholder:text-[#5F7466]
     focus:border-[#137C66] focus:ring-2 focus:ring-[#A9D9BF]
@@ -46,11 +45,11 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
     const list = (value as string[]) || [];
 
     input = (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-4 gap-2">
         {field.options?.map((option, index) => (
           <label
             key={option}
-            className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#C5E6D3] px-4 py-3 text-sm text-[#345C46] transition hover:bg-[#E7F2EA]"
+            className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#C5E6D3] px-3 py-2 text-sm text-[#345C46] transition hover:bg-[#E7F2EA]"
           >
             <input
               type="checkbox"
@@ -75,7 +74,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
     const [systolic = "", diastolic = ""] = String(value || "/").split("/");
 
     input = (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <input
           aria-label="Upper BP"
           inputMode="numeric"
@@ -85,7 +84,7 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
           className={inputClass}
         />
 
-        <span className="text-lg font-medium text-[#5F7466]">/</span>
+        <span className="text-base font-medium text-[#5F7466]">/</span>
 
         <input
           aria-label="Lower BP"
@@ -117,44 +116,41 @@ function FormField({ field, value, status, popKey, onChange }: Props) {
   return (
     <div
       className={`
-        rounded-2xl border border-[#C5E6D3] bg-white p-4 transition-all duration-300
-        ${
-          fieldStatus === "unsure"
-            ? "border-yellow-200 bg-yellow-50/60"
-            : fieldStatus === "missing"
-              ? "border-[#C5E6D3] bg-white"
-              : ""
-        }
-        ${popKey === field.id ? "ring-2 ring-[#A9D9BF]" : ""}
+        min-w-0
+        ${popKey === field.id ? "rounded-lg ring-2 ring-[#A9D9BF] ring-offset-1" : ""}
       `}
     >
-      <div className="mb-2 flex items-start justify-between gap-3">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
         <label
           htmlFor={
             field.type === "checkboxes" || field.type === "bp"
               ? undefined
               : inputId
           }
-          className="text-sm font-medium text-[#214D3B]"
+          className="text-xs font-bold text-[#345c46]"
         >
           {field.label}
         </label>
 
-        {fieldStatus === "ok" && (
-          <span className="text-xs font-medium text-[#48775B]">
+        {status?.status === "ok" && (
+          <span className="text-[10px] font-medium text-[#48775B]">
             Voice filled
           </span>
         )}
 
-        {fieldStatus === "unsure" && (
-          <span className="text-xs font-medium text-yellow-700">Review</span>
+        {status?.status === "unsure" && (
+          <span className="text-[10px] font-medium text-yellow-700">
+            Review
+          </span>
         )}
       </div>
 
       {input}
 
       {status?.note && (
-        <p className="mt-2 text-xs leading-5 text-[#5F7466]">{status.note}</p>
+        <p className="mt-1 text-[10px] leading-4 text-[#5F7466]">
+          {status.note}
+        </p>
       )}
     </div>
   );

@@ -10,16 +10,63 @@
   ],
   "correctionSample": "nahi, BP 140 by 90",
   "fields": [
-    { "id": "name", "label": "Patient Name", "type": "text" },
-    { "id": "village", "label": "Village", "type": "dropdown", "options": ["Rampur", "Ramnagar", "Belha", "Sirsa", "Dhanpur"] },
-    { "id": "months", "label": "Months Pregnant", "type": "number", "min": 1, "max": 9 },
-    { "id": "bp", "label": "Blood Pressure (mmHg)", "type": "bp" },
-    { "id": "hb", "label": "Hb (g/dL)", "type": "number", "min": 3, "max": 18 },
-    { "id": "ifa", "label": "IFA Tablets Given", "type": "number" },
-    { "id": "td", "label": "TD Dose", "type": "dropdown", "options": ["1st", "2nd", "Booster"] },
-    { "id": "next", "label": "Next Visit Date", "type": "date" },
-    { "id": "signs", "label": "Danger Signs", "type": "checkboxes",
+    {
+      "id": "name",
+      "label": "Patient Name / मरीज का नाम",
+      "type": "text"
+    },
+    {
+      "id": "village",
+      "label": "Village / गाँव",
+      "type": "dropdown",
+      "options": ["Rampur", "Ramnagar", "Belha", "Sirsa", "Dhanpur"]
+    },
+    {
+      "id": "months",
+      "label": "Months Pregnant / गर्भ के महीने",
+      "type": "number",
+      "min": 1,
+      "max": 9
+    },
+    {
+      "id": "bp",
+      "label": "Blood Pressure (mmHg) / रक्तचाप",
+      "type": "bp"
+    },
+    {
+      "id": "hb",
+      "label": "Hb (g/dL) / हीमोग्लोबिन",
+      "type": "number",
+      "min": 3,
+      "max": 18
+    },
+    {
+      "id": "ifa",
+      "label": "IFA Tablets Given / IFA गोलियाँ दी गईं",
+      "type": "number"
+    },
+    {
+      "id": "td",
+      "label": "TD Dose / TD टीका",
+      "type": "dropdown",
+      "options": ["1st", "2nd", "Booster"]
+    },
+    {
+      "id": "next",
+      "label": "Next Visit Date / अगली जाँच की तारीख",
+      "type": "date"
+    },
+    {
+      "id": "signs",
+      "label": "Danger Signs / खतरे के लक्षण",
+      "type": "checkboxes",
       "options": ["bleeding", "headache", "swelling", "fever"],
-      "optionLabels": ["Bleeding", "Severe headache", "Swelling", "Fever"] }
+      "optionLabels": [
+        "Bleeding",
+        "Headache",
+        "Swelling",
+        "Fever"
+      ]
+    }
   ]
 }
