@@ -42,7 +42,7 @@ Forms are JSON files in `server/forms`. Adding a form means adding a file.
 
 ## Optional keys
 
-Copy `.env.example` to `.env` and fill in only what you have. Never commit `.env`.
+Copy `.env.example` to `.env` and fill in only what you have. Never commit anything blindly like `.env`.
 
 ## Develop without Docker
 
