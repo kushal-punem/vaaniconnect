@@ -1,0 +1,118 @@
+# Runs on every pull request into main. It only builds and tests — it never
+# deploys, pushes, or touches the server. Make the jobs below "required" in
+# branch protection so a PR cannot be merged until they pass.
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only token. `pull_request` (not `pull_request_target`) means PRs from
+# forks get no secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22' # same as the Dockerfile
+
+jobs:
+  client:
+    name: Client · typecheck & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install (fails if package-lock.json is out of sync)
+        run: npm ci
+      - name: Typecheck
+        run: npx tsc -p tsconfig.json --noEmit
+      - name: Build
+        run: npm run build
+      - name: Verify build output
+        run: |
+          test -f dist/index.html || { echo "dist/index.html missing"; exit 1; }
+          ls dist/assets/*.js >/dev/null || { echo "no JS bundle in dist/assets"; exit 1; }
+
+  server:
+    name: Server · build & unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Unit tests
+        run: npm test
+
+  integration:
+    name: Integration · UI served by API
+    needs: [client, server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - run: npm --prefix client ci && npm --prefix server ci
+      - name: Build client + server
+        run: npm run build
+      - name: Start server
+        run: |
+          PORT=3000 node server/dist/index.js > server.log 2>&1 &
+          echo $! > server.pid
+      - name: Smoke tests
+        run: bash scripts/smoke-test.sh http://localhost:3000
+      - name: Server log
+        if: always()
+        run: |
+          cat server.log || true
+          kill "$(cat server.pid)" 2>/dev/null || true
+
+  docker:
+    name: Docker · production image
+    needs: [client, server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5 # smoke-test.sh uses node to check JSON
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Build image (same Dockerfile as production)
+        run: docker build -t vaaniconnect:pr-${{ github.sha }} .
+      - name: Run container
+        run: docker run -d --name vaaniconnect-pr -p 3000:3000 vaaniconnect:pr-${{ github.sha }}
+      - name: Smoke tests against container
+        run: bash scripts/smoke-test.sh http://localhost:3000
+      - name: Container log
+        if: always()
+        run: |
+          docker logs vaaniconnect-pr || true
+          docker rm -f vaaniconnect-pr || true
