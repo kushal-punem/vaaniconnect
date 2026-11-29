@@ -9,11 +9,11 @@
   ],
   "correctionSample": "nahi, umar 46",
   "fields": [
-    { "id": "name", "label": "Naam", "type": "text", "required": true, "syn": ["name"] },
-    { "id": "age", "label": "Umar", "type": "number", "required": true, "question": "Umar kitni hai?", "syn": ["age", "umr"] },
-    { "id": "village", "label": "Gaon", "type": "dropdown", "options": ["Belha", "Rampur", "Sirsa"], "required": true, "syn": ["village", "ganv"] },
-    { "id": "mobile", "label": "Mobile", "type": "phone", "required": true, "syn": ["phone", "mobile number"] },
-    { "id": "scheme", "label": "Yojana", "type": "dropdown", "options": ["PM-Kisan", "Ujjwala", "Ration card"], "required": true, "question": "Yojana kaunsi hai? PM Kisan, Ujjwala ya ration card?", "syn": ["scheme"] },
+    { "id": "name", "label": "Naam", "type": "text", "required": true, "phrase": "{first} ji", "syn": ["name"] },
+    { "id": "age", "label": "Umar", "type": "number", "required": true, "question": "Umar kitni hai?", "phrase": "{} saal", "recall": "carry", "syn": ["age", "umr"] },
+    { "id": "village", "label": "Gaon", "type": "dropdown", "options": ["Belha", "Rampur", "Sirsa"], "required": true, "phrase": "{}", "recall": "carry", "syn": ["village", "ganv"] },
+    { "id": "mobile", "label": "Mobile", "type": "phone", "required": true, "speak": "silent", "recall": "carry", "syn": ["phone", "mobile number"] },
+    { "id": "scheme", "label": "Yojana", "type": "dropdown", "options": ["PM-Kisan", "Ujjwala", "Ration card"], "required": true, "phrase": "{}", "question": "Yojana kaunsi hai? PM Kisan, Ujjwala ya ration card?", "syn": ["scheme"] },
     { "id": "date", "label": "Tarikh", "type": "date", "question": "Tarikh kya hai?", "syn": ["date"] }
   ]
 }

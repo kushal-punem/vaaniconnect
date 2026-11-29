@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createLiveClear } from '../src/logic/live';
+import { createLiveClear, createLivePreview } from '../src/logic/live';
 
 const hasClear = async (t: string) => /clear karo|sab hata/.test(t);
 
@@ -75,5 +75,72 @@ describe('live clear-all on the interim transcript', () => {
     live.start(); live.interim('sab clear karo'); await vi.advanceTimersByTimeAsync(300); live.finish();
     live.start(); live.interim('sab hata do'); await vi.advanceTimersByTimeAsync(300);
     expect(onClear).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('live preview on the interim transcript', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const upper = async (t: string) => t.toUpperCase();
+
+  it('shows results while the user keeps talking (throttle, not debounce)', async () => {
+    const onPreview = vi.fn();
+    const p = createLivePreview({ extract: upper, onPreview, every: 300 });
+    p.start();
+    // interim text every 100 ms with no pause: a debounce would never fire
+    for (const t of ['su', 'suni', 'sunita', 'sunita de', 'sunita devi', 'sunita devi ram']) {
+      p.interim(t);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(onPreview.mock.calls.length).toBeGreaterThanOrEqual(1);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(onPreview).toHaveBeenLastCalledWith('SUNITA DEVI RAM');   // the newest text wins
+  });
+
+  it('has at most one request at a time', async () => {
+    let running = 0, most = 0;
+    const slow = async (t: string) => { running++; most = Math.max(most, running); await new Promise((r) => setTimeout(r, 500)); running--; return t; };
+    const p = createLivePreview({ extract: slow, onPreview: () => {}, every: 100 });
+    p.start();
+    for (let i = 0; i < 10; i++) { p.interim(`text ${i}`); await vi.advanceTimersByTimeAsync(100); }
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(most).toBe(1);
+  });
+
+  it('drops results that arrive after the utterance ended', async () => {
+    const onPreview = vi.fn();
+    const slow = async (t: string) => { await new Promise((r) => setTimeout(r, 500)); return t; };
+    const p = createLivePreview({ extract: slow, onPreview, every: 100 });
+    p.start();
+    p.interim('Sunita');
+    await vi.advanceTimersByTimeAsync(200);     // request in flight
+    p.finish();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onPreview).not.toHaveBeenCalled();
+  });
+
+  it('drops results from an older utterance', async () => {
+    const onPreview = vi.fn();
+    const slow = async (t: string) => { await new Promise((r) => setTimeout(r, 500)); return t; };
+    const p = createLivePreview({ extract: slow, onPreview, every: 100 });
+    p.start();
+    p.interim('old');
+    await vi.advanceTimersByTimeAsync(200);
+    p.finish(); p.start();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onPreview).not.toHaveBeenCalledWith('old');
+  });
+
+  it('a failed request does not stop later ones', async () => {
+    const onPreview = vi.fn();
+    let n = 0;
+    const flaky = async (t: string) => { if (n++ === 0) throw new Error('net'); return t; };
+    const p = createLivePreview({ extract: flaky, onPreview, every: 100 });
+    p.start();
+    p.interim('a');
+    await vi.advanceTimersByTimeAsync(150);
+    p.interim('ab');
+    await vi.advanceTimersByTimeAsync(150);
+    expect(onPreview).toHaveBeenCalledWith('ab');
   });
 });

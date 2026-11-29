@@ -1,4 +1,4 @@
-import type { CommandsResponse, Engines, ExtractResponse, FormSchema } from './types';
+import type { CommandsResponse, Engines, ExtractResponse, FormSchema, FormValues } from './types';
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
@@ -22,4 +22,8 @@ export const submit = (entry: Omit<Submission, 'id' | 'time'>) =>
   fetch('/api/submissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) })
     .then((r) => json<Submission>(r));
 
-export interface Submission { id: string; time: string; formId: string; formTitle: string; name: string; details: string; risks: string[] }
+export interface Submission {
+  id: string; time: string; formId: string; formTitle: string; name: string; details: string; risks: string[];
+  /** The whole form as submitted: lets VaaniConnect recall this person next time. Older entries do not have it. */
+  values?: FormValues;
+}

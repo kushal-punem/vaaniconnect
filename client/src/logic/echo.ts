@@ -17,7 +17,7 @@ const MAT: Record<string, string> = {
 };
 const NUKTA = '़', VIRAMA = '्';
 
-function translit(word: string): string {
+export function translit(word: string): string {
   if (!/[ऀ-ॿ]/.test(word)) return word;
   const ch = [...word.normalize('NFC')];
   let out = '';

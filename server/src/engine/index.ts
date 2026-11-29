@@ -10,7 +10,11 @@ export type { Op } from './commands';
 export { parseCommands };
 
 export type FieldStatus = 'ok' | 'unsure' | 'missing';
-export interface FieldResult { value: unknown; status: FieldStatus; note?: string; label?: string; sys?: number; dia?: number | null }
+export interface FieldResult {
+  value: unknown; status: FieldStatus; note?: string; label?: string; sys?: number; dia?: number | null;
+  /** Unsure option fields: other options nearly as close to what was heard. */
+  alts?: string[];
+}
 export interface FormField {
   id: string; label: string; type: string; options?: string[]; optionLabels?: string[]; syn?: string[];
   min?: number; max?: number; required?: boolean; question?: string;

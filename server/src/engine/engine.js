@@ -462,7 +462,21 @@ const VE = (() => {
             };
         }
     }
+    if (best) best.alts = best.exact ? [] : closeOptions(T, best, options);
     return best;
+  }
+  // Other options nearly as close to the words heard ("Ranpur": Rampur, then Dhanpur), closest first.
+  // The follow-up offers them: "Gaon Rampur ya Dhanpur?"
+  function closeOptions(T, best, options) {
+    const heard = T.slice(best.start, best.end).map((t) => t.n).join(" ");
+    const out = [];
+    for (const opt of options) {
+      if (opt.label === best.option) continue;
+      let d = Infinity;
+      for (const nm of K([opt.label, ...(opt.syn || [])])) d = Math.min(d, lev(heard, nm.join(" ")));
+      if (d <= 2) out.push({ option: opt.label, d });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, 2).map((o) => o.option);
   }
 
   // ---------- dates ----------
@@ -670,6 +684,7 @@ const VE = (() => {
         vil.exact ? "ok" : "unsure",
         vil.exact ? "" : `Heard "${T[vil.start].o}" – is it ${vil.option}?`,
       );
+    if (vil && vil.alts.length) f.village.alts = vil.alts;
     // name: words at the start, until a village, number or keyword
     const nameToks = [];
     for (let i = 0; i < T.length && nameToks.length < 4; i++) {
@@ -894,6 +909,7 @@ const VE = (() => {
           value: m.option,
           status: m.exact ? "ok" : "unsure",
           note: m.exact ? "" : `Closest option to "${raw}"`,
+          ...(m.alts.length ? { alts: m.alts } : {}),
         }
         : {
           value: "",

@@ -1,5 +1,6 @@
 import type { Engines } from '../types';
 import { speechSupported } from '../voice/webSpeech';
+import { voiceName } from '../voice/tts';
 
 // Shows which engines run right now. Keys only add upgrades; nothing needs a key.
 export function StatusPanel({ engines }: { engines: Engines | null }) {
@@ -7,14 +8,15 @@ export function StatusPanel({ engines }: { engines: Engines | null }) {
     <li><span>{label}</span><span className={`tag ${on ? 'on' : 'off'}`}>{on ? onText : offText}</span></li>
   );
   return (
-    <div className="status">
-      <h3>What is running right now</h3>
+    <details className="fold status">
+      <summary>What is running <span className="tag on">No key needed</span></summary>
       <ul>
-        {row('Speech to text: Chrome speech recognition (hi-IN)', speechSupported, 'Ready · no key', 'Use Chrome or type')}
-        {row('Understanding: built-in Hinglish engine', true, 'Active · no key', '')}
-        {row('Wispr Flow API (better speech)', !!engines?.wispr, 'Key set', 'Key not set')}
-        {row('AI model (free-form speech, photo to form)', !!engines?.ai, 'Key set', 'Key not set')}
+        {row('Speech to text · Chrome (hi-IN)', speechSupported, 'Ready', 'Use Chrome or type')}
+        {row(`Voice · ${voiceName() || 'browser default'}`, Boolean(voiceName()), 'Ready', 'No Hindi voice')}
+        {row('Understanding · built-in Hinglish engine', true, 'Active', '')}
+        {row('Wispr Flow API · better speech', !!engines?.wispr, 'Key set', 'Key not set')}
+        {row('AI model · free-form speech', !!engines?.ai, 'Key set', 'Key not set')}
       </ul>
-    </div>
+    </details>
   );
 }

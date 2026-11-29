@@ -8,6 +8,15 @@ import { fmtDate } from '../readback';
 
 export type Problem = 'missing' | 'unsure' | 'invalid';
 
+/** Note on a value suggested from the person's last visit (not heard): it is asked as "… hoga", not "… suna". */
+export const GUESS_NOTE = 'Pichli visit se andaza';
+/** "suna" (heard) for what the user said, "hoga" (would be) for a suggestion from the last visit. */
+const heardWord = (st?: { note?: string }) => (st?.note === GUESS_NOTE ? 'hoga' : 'suna');
+/** Options to offer for an unsure value: the guess first, then the other close ones. */
+const choicesOf = (v: unknown, st?: { alts?: string[] }) => (st?.alts?.length ? [String(v), ...st.alts.filter((a) => a !== v)] : []);
+/** "Gaon Rampur ya Dhanpur?" */
+const offer = (f: FormField, choices: string[]) => `${labelOf(f)} ${list(choices)}?`;
+
 const isEmpty = (v: unknown) => v == null || v === '' || (Array.isArray(v) && v.length === 0);
 const bpParts = (v: unknown) => {
   const [s = '', d = ''] = String(v ?? '').split('/');
@@ -98,12 +107,13 @@ export function openQuestion(f: FormField): string {
  *  - 'confirm' (default): when the field holds a value, check it ("Gaon Belha suna. Sahi hai?");
  *  - 'open': ask for the value ("Gaon kaunsa hai? Rampur, …?").
  */
-export function questionFor(f: FormField, value: unknown, st?: { status: string }, mode: 'open' | 'confirm' = 'confirm'): string {
+export function questionFor(f: FormField, value: unknown, st?: { status: string; note?: string; alts?: string[] }, mode: 'open' | 'confirm' = 'confirm'): string {
   const L = labelOf(f);
   const p = problemOf(f, value, st);
   if (mode === 'confirm' && !isEmpty(value) && !(f.type === 'bp' && !bpParts(value)[0])) {
     if (f.type === 'bp' && !bpParts(value)[1]) return `${L} ${bpParts(value)[0]} suna. Neeche wala kitna hai?`;
-    if (p === 'unsure') return `${L} ${spoken(f, value)} suna. Sahi hai?`;
+    if (p === 'unsure' && choicesOf(value, st).length > 1) return offer(f, choicesOf(value, st));
+    if (p === 'unsure') return `${L} ${spoken(f, value)} ${heardWord(st)}. Sahi hai?`;
     if (p === 'invalid') return `${L} ${spoken(f, value)} sahi nahi lagta. ${openQuestion(f)}`;
     if (!p) return `${L} ${spoken(f, value)} hai. Sahi hai?`;   // went back to a field that was fine
   }
@@ -114,12 +124,15 @@ export function questionFor(f: FormField, value: unknown, st?: { status: string 
 const and = (items: string[]) =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} aur ${items[items.length - 1]}`;
 const bpPartial = (f: FormField, v: unknown) => f.type === 'bp' && isNum(bpParts(v)[0]) && !bpParts(v)[1];
-/** An unsure value read out as "<label> <value> suna": "haan" accepts it. */
-const isGuess = (f: FormField, v: unknown, st?: { status: string }) =>
-  problemOf(f, v, st) === 'unsure' && !isEmpty(v) && !bpPartial(f, v);
+/**
+ * An unsure value read out as "<label> <value> suna": "haan" accepts it. Not when options are offered
+ * ("Rampur ya Dhanpur?"): there "haan" does not say which.
+ */
+const isGuess = (f: FormField, v: unknown, st?: { status: string; alts?: string[] }) =>
+  problemOf(f, v, st) === 'unsure' && !isEmpty(v) && !bpPartial(f, v) && choicesOf(v, st).length < 2;
 
 /** Most fields said in one reply; the rest: "Baaki screen par dekhiye." */
-export const SPOKEN_MAX = 4;
+export const SPOKEN_MAX = 2;
 
 export interface ProblemList {
   /** "Gaon Belha suna, sahi hai? BP 130 suna, neeche wala number nahi mila. Garbh ke mahine aur Hb nahi mile." */
@@ -139,11 +152,15 @@ export function problemSummary(form: FormSchema, values: FormValues, status: For
 
   const parts: string[] = [];
   const g = pick(guesses);
-  if (g.length) parts.push(`${and(g.map((f) => `${labelOf(f)} ${spoken(f, values[f.id])}`))} suna, sahi hai?`);
+  for (const word of ['suna', 'hoga']) {
+    const gs = g.filter((f) => heardWord(status[f.id]) === word);
+    if (gs.length) parts.push(`${and(gs.map((f) => `${labelOf(f)} ${spoken(f, values[f.id])}`))} ${word}, sahi hai?`);
+  }
   const missing: FormField[] = [], tell: FormField[] = [];
   for (const f of pick(other)) {
     const v = values[f.id], p = problemOf(f, v, status[f.id]);
     if (bpPartial(f, v)) parts.push(`${labelOf(f)} ${bpParts(v)[0]} suna, neeche wala number nahi mila.`);
+    else if (choicesOf(v, status[f.id]).length > 1) parts.push(offer(f, choicesOf(v, status[f.id])));
     else if (p === 'missing') (f.type === 'checkboxes' ? tell : missing).push(f);
     else if (isEmpty(v)) parts.push(`${labelOf(f)} samajh nahi aaya.`);
     else parts.push(`${labelOf(f)} ${spoken(f, v)} sahi nahi lagta.`);

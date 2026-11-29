@@ -1,12 +1,12 @@
 import type { FieldResult, FormSchema, FormValues } from './types';
 
+// Turning results into form values, and the ANC risk rules (shown on screen and said aloud).
+
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const fmtDate = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
   return y && m && d ? `${d} ${MON[m - 1]} ${y}` : iso;
 };
-const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const DOSE: Record<string, string> = { '1st': 'pehla', '2nd': 'dusra', Booster: 'booster' };
 const SIGN: Record<string, string> = { bleeding: 'khoon aana', headache: 'tez sar dard', swelling: 'sujan', fever: 'bukhar' };
 
 // Turn a server result into what the input shows
@@ -17,51 +17,52 @@ export function toInput(form: FormSchema, id: string, r: FieldResult): string | 
   return r.value == null ? '' : String(r.value);
 }
 
-// Same risk rules as the server, so manual edits update the alert too
-export function ancRisks(v: FormValues): string[] {
-  const out: string[] = [];
-  const [sys, dia] = String(v.bp || '/').split('/').map((x) => (x ? Number(x) : NaN));
-  if (sys >= 140 || dia >= 90) out.push('High BP');
-  if (v.hb !== undefined && v.hb !== '' && Number(v.hb) < 7) out.push('Severe anaemia (Hb below 7)');
-  if (Array.isArray(v.signs) && v.signs.length) out.push('Danger sign reported');
-  return out;
+const bpNums = (v: FormValues) => String(v.bp || '/').split('/').map((x) => (x ? Number(x) : NaN));
+const andList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} aur ${xs[xs.length - 1]}`);
+
+/** One ANC risk rule: its on-screen label, the field it is about, and how it is said with the value. */
+export interface RiskRule {
+  label: string; field: string; hit: (v: FormValues) => boolean; say: (v: FormValues) => string;
+  /** For the on-screen banner: a short name and the reading that raised it ("High BP" · "150/100"). */
+  title: string; detail: (v: FormValues) => string;
 }
+const SIGN_EN: Record<string, string> = { bleeding: 'Bleeding', headache: 'Severe headache', swelling: 'Swelling', fever: 'Fever' };
 
-export const riskText = (risks: string[]) =>
-  risks.length ? `Dhyan dein: ${risks.join(', ')}. Aaj hi ANM ya PHC ko refer karein.` : '';
+// Same risk rules as the server, so manual edits update the alert too
+export const ANC_RISKS: RiskRule[] = [
+  {
+    label: 'High BP', field: 'bp',
+    hit: (v) => { const [s, d] = bpNums(v); return s >= 140 || d >= 90; },
+    say: (v) => { const [s, d] = bpNums(v); return `BP ${s}${Number.isNaN(d) ? '' : ` by ${d}`} high hai`; },
+    title: 'High BP', detail: (v) => { const [s, d] = bpNums(v); return Number.isNaN(d) ? `${s}` : `${s}/${d}`; },
+  },
+  {
+    label: 'Severe anaemia (Hb below 7)', field: 'hb',
+    hit: (v) => v.hb !== undefined && v.hb !== '' && Number(v.hb) < 7,
+    say: (v) => `Hb ${v.hb} bahut kam hai`,
+    title: 'Severe anaemia', detail: (v) => `Hb ${v.hb}`,
+  },
+  {
+    label: 'Danger sign reported', field: 'signs',
+    hit: (v) => Array.isArray(v.signs) && v.signs.length > 0,
+    say: (v) => `${andList((v.signs as string[]).map((x) => SIGN[x] || x))}, khatre ka lakshan`,
+    title: 'Danger sign', detail: (v) => (v.signs as string[]).map((x) => SIGN_EN[x] || x).join(', '),
+  },
+];
 
-// The sentence VaaniConnect says back. `only` = ids changed by a correction.
-// `brief`: just what was filled (and risks). The voice follow-up asks about unsure / missing fields one by one.
-export function readBack(form: FormSchema, v: FormValues, results: Record<string, FieldResult>, risks: string[], only?: string[], opts: { brief?: boolean } = {}): string {
-  const has = (id: string) => (!only || only.includes(id)) && v[id] !== undefined && v[id] !== '' && !(Array.isArray(v[id]) && !v[id].length && id !== 'signs');
-  const parts: string[] = [];
-  if (form.engine === 'anc') {
-    if (has('name')) parts.push(`${v.name}${has('village') ? ', ' + v.village : ''}`);
-    else if (has('village')) parts.push(String(v.village));
-    if (has('months')) parts.push(`${v.months} mahine`);
-    if (has('bp')) { const [s, d] = String(v.bp).split('/'); parts.push(`BP ${s} by ${d || 'kitna?'}`); }
-    if (has('hb')) parts.push(`Hb ${v.hb}`);
-    if (has('ifa')) parts.push(`IFA ${v.ifa} goli`);
-    if (has('td')) parts.push(`Td ${DOSE[String(v.td)] || v.td}`);
-    if (results.signs && (!only || only.includes('signs'))) {
-      const s = (v.signs as string[]) || [];
-      parts.push(s.length ? s.map((x) => SIGN[x] || x).join(', ') : 'koi dikkat nahi');
-    }
-    if (has('next')) parts.push(`Agla checkup ${fmtDate(String(v.next))}`);
-  } else {
-    for (const f of form.fields) if (has(f.id)) parts.push(`${f.label} ${f.type === 'date' ? fmtDate(String(v[f.id])) : v[f.id]}`);
-  }
-  if (opts.brief) {
-    const t = parts.length ? parts.map(cap).join('. ') + (only ? ' kar diya.' : '.') : '';
-    return [t, risks.length ? riskText(risks) : ''].filter(Boolean).join(' ');
-  }
-  let t = (parts.map(cap).join('. ') || 'Kuch samajh nahi aaya') + (only ? ' kar diya.' : '.');
-  const unsure = Object.entries(results).filter(([, r]) => r.status === 'unsure' && r.note).map(([, r]) => r.note);
-  if (unsure.length) t += ' Dhyan dein: ' + unsure.join('; ') + '.';
-  if (!only && form.engine === 'anc') {
-    const missing = (['name', 'months', 'bp', 'hb'] as const).filter((k) => !results[k]);
-    if (missing.length) t += ` ${missing.map((k) => ({ name: 'Naam', months: 'Mahine', bp: 'BP', hb: 'Hb' })[k]).join(', ')} nahi mila.`;
-  }
-  if (risks.length) t += ' ' + riskText(risks);
-  return t + (only ? ' Aur kuch?' : ' Sahi hai?');
+/** The banner's chips: one per risk, with its field and the reading that raised it. */
+export const riskChips = (v: FormValues, risks: string[]) =>
+  ANC_RISKS.filter((r) => risks.includes(r.label)).map((r) => ({ field: r.field, title: r.title, detail: r.detail(v) }));
+
+export const ancRisks = (v: FormValues): string[] => ANC_RISKS.filter((r) => r.hit(v)).map((r) => r.label);
+
+/** Fields whose value is said inside the risk alert, so the read-back can leave them out. */
+export const riskFields = (risks: string[]): string[] => ANC_RISKS.filter((r) => risks.includes(r.label)).map((r) => r.field);
+
+const REFER = 'Aaj hi ANM ya PHC ko refer karein.';
+
+/** Spoken, with the values that raised it: "Dhyan dein: BP 150 by 100 high hai, Hb 6.5 bahut kam hai. Aaj hi …" */
+export function riskSpeech(v: FormValues, risks: string[]): string {
+  const said = ANC_RISKS.filter((r) => risks.includes(r.label)).map((r) => r.say(v));
+  return said.length ? `Dhyan dein: ${said.join(', ')}. ${REFER}` : '';
 }

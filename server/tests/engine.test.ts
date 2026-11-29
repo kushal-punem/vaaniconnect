@@ -73,3 +73,15 @@ describe('confirmation', () => {
     expect(isYes('nahi, BP 140')).toBe(false);
   });
 });
+
+describe('unsure options carry the other close options', () => {
+  it('"Ranpur" is Rampur, but Dhanpur is nearly as close', () => {
+    const r = extract(ANC, 'Sunita Devi Ranpur saat mahine');
+    expect(r.village).toMatchObject({ value: 'Rampur', status: 'unsure', alts: ['Dhanpur'] });
+  });
+
+  it('no alternatives when nothing else is close, or the match is exact', () => {
+    expect(extract(ANC, 'Sunita Devi Belah saat mahine').village.alts).toBeUndefined();
+    expect(extract(ANC, 'Sunita Devi Rampur saat mahine').village.alts).toBeUndefined();
+  });
+});

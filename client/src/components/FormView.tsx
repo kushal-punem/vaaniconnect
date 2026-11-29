@@ -11,12 +11,14 @@ interface Props {
   marks?: string[];
   /** Fields left for hand filling: "Haath se bhariye". */
   hand?: string[];
+  /** Values heard so far while the user is still speaking: shown faded until the sentence ends. */
+  preview?: FormValues;
 }
 
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Renders any form from its JSON schema. Fields light up green / yellow / grey after voice fill.
-export function FormView({ form, values, status, popKey, onChange, marks = [], hand = [] }: Props) {
+export function FormView({ form, values, status, popKey, onChange, marks = [], hand = [], preview = {} }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const first = marks[0];
   const key = marks.join(',');
@@ -29,7 +31,8 @@ export function FormView({ form, values, status, popKey, onChange, marks = [], h
     <div className="fields" ref={box}>
       {form.fields.map((f) => {
         const st = status[f.id];
-        const val = values[f.id];
+        const heard = f.id in preview;
+        const val = heard ? preview[f.id] : values[f.id];
         const id = `f-${f.id}`;
         let input;
         if (f.type === 'dropdown') {
@@ -69,7 +72,7 @@ export function FormView({ form, values, status, popKey, onChange, marks = [], h
         }
         return (
           <div key={f.id} data-id={f.id} data-s={st?.status} aria-invalid={marks.includes(f.id) || undefined}
-            className={`f ${f.type === 'checkboxes' ? 'wide' : ''} ${popKey === f.id ? 'pop' : ''} ${marks.includes(f.id) ? 'ask' : ''} ${hand.includes(f.id) ? 'hand' : ''}`}>
+            className={`f ${f.type === 'checkboxes' ? 'wide' : ''} ${popKey === f.id ? 'pop' : ''} ${marks.includes(f.id) ? 'ask' : ''} ${hand.includes(f.id) ? 'hand' : ''} ${heard ? 'live' : ''}`}>
             {f.type === 'checkboxes' || f.type === 'bp' ? <span className="lab">{f.label}</span> : <label htmlFor={id}>{f.label}</label>}
             {input}
             <div className="note">{st?.note}</div>

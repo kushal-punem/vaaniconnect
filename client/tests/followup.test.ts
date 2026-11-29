@@ -96,10 +96,10 @@ describe('questionFor', () => {
 });
 
 describe('problemSummary: all problems in one reply', () => {
-  it('"Sunita Devi Belah BP 130": guess first, then BP, then the missing fields; more than 4 -> "Baaki screen par"', () => {
+  it('"Sunita Devi Belah BP 130": guess first, then the next problem in form order; more than 2 -> "Baaki screen par"', () => {
     const s = sunita();
     const r = problemSummary(ANC, s.values, s.status, buildQueue(ANC, s.values, s.status));
-    expect(r.say).toBe('Gaon Belha suna, sahi hai? BP 130 suna, neeche wala number nahi mila. Garbh ke mahine aur Hb nahi mile. Baaki screen par dekhiye.');
+    expect(r.say).toBe('Gaon Belha suna, sahi hai? Garbh ke mahine nahi mila. Baaki screen par dekhiye.');
     expect(r.guesses).toEqual(['village']);
   });
   it('4 or fewer problems are all said; one missing field is "nahi mila", checkboxes are "bhi bataiye"', () => {
@@ -136,9 +136,9 @@ describe('review conversation', () => {
   };
   const correction = { got: ['bp', 'months', 'hb', 'signs'], prefix: 'BP 130 by 90. 7 mahine. Hb 9 kar diya.' };
 
-  it('one sentence fills the form; ALL problems are named in one reply, highlighted, and the mic opens', () => {
+  it('one sentence fills the form; the first problems are said, ALL are highlighted, and the mic opens', () => {
     const st = first();
-    expect(st.say).toBe('Sunita Devi. Gaon Belha suna, sahi hai? BP 130 suna, neeche wala number nahi mila. Garbh ke mahine aur Hb nahi mile. Baaki screen par dekhiye.');
+    expect(st.say).toBe('Sunita Devi. Gaon Belha suna, sahi hai? Garbh ke mahine nahi mila. Baaki screen par dekhiye.');
     expect(st.marks).toEqual(['village', 'months', 'bp', 'hb', 'signs']);
     expect(st.listen).toBe(true);
     expect(st.state.kind).toBe('reviewing');
@@ -169,7 +169,7 @@ describe('review conversation', () => {
   it('a plain "haan" accepts the guesses and names the rest again', () => {
     const st = next(first().state, ev(ANC, sunita(), { ops: ops('confirm') }));
     expect(st.patch).toEqual({ village: { status: 'ok' } });
-    expect(st.say).toBe('BP 130 suna, neeche wala number nahi mila. Garbh ke mahine aur Hb nahi mile. Khatre ke lakshan bhi bataiye.');
+    expect(st.say).toBe('BP 130 suna, neeche wala number nahi mila. Garbh ke mahine nahi mila. Baaki screen par dekhiye.');
     expect(st.state.misses).toBe(0);
   });
 
@@ -285,5 +285,31 @@ describe('review conversation', () => {
       expect(st.effect === undefined || st.effect === 'clear_all').toBe(true);
     }
     expect(said.join(' ')).not.toMatch(/submit kar diya/i);
+  });
+});
+
+describe('close options are offered, not guessed', () => {
+  // "Sunita Devi Ranpur": the engine guesses Rampur, Dhanpur is nearly as close
+  const ranpur = () => ({
+    values: { name: 'Sunita Devi', village: 'Rampur' } as FormValues,
+    status: { name: { status: 'ok' }, village: { status: 'unsure', note: 'Heard "Ranpur"', alts: ['Dhanpur'] } } as FormStatus,
+  });
+
+  it('asks which one', () => {
+    const s = ranpur();
+    expect(questionFor(F(ANC, 'village'), 'Rampur', s.status.village)).toBe('Gaon Rampur ya Dhanpur?');
+    expect(problemSummary(ANC, s.values, s.status, ['village']).say).toBe('Gaon Rampur ya Dhanpur?');
+  });
+
+  it('a plain "haan" does not pick one', () => {
+    const s = ranpur();
+    expect(problemSummary(ANC, s.values, s.status, ['village']).guesses).toEqual([]);
+    const only = { values: s.values, status: { ...s.status, months: { status: 'ok' as const }, bp: { status: 'ok' as const }, hb: { status: 'ok' as const }, signs: { status: 'ok' as const } } };
+    only.values = { ...only.values, months: '7', bp: '120/80', hb: '11', signs: [] };
+    const asked = next(IDLE, ev(ANC, only, { got: ['name', 'village', 'months', 'bp', 'hb', 'signs'], fresh: true }));
+    expect(asked.say).toBe('Gaon Rampur ya Dhanpur?');
+    const yes = next(asked.state, ev(ANC, only, { ops: ops('confirm') }));
+    expect(yes.patch?.village).toBeUndefined();          // still unsure
+    expect(yes.say).toMatch(/Gaon Rampur ya Dhanpur\?$/);
   });
 });
