@@ -1,331 +1,391 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import * as api from './api';
-import type { Engines, FieldResult, FormSchema, FormStatus, FormValue, FormValues } from './types';
-import { FormView } from './components/FormView';
-import { FormBuilder, buildSampleForFields } from './components/FormBuilder';
-import { VoicePanel } from './components/VoicePanel';
-import { StatusPanel } from './components/StatusPanel';
-import { Register } from './components/Register';
-import { formatOptionDisplay, hasFieldValue, toFieldInput, validateManualField } from './fieldAdapter';
-import { ancRisks, fmtDate, readBack, riskText } from './readback';
-import { speak } from './voice/tts';
+import { useEffect, useState } from "react";
+import * as api from "./api";
+import type {
+  Engines,
+  FieldResult,
+  FormSchema,
+  FormStatus,
+  FormValues,
+} from "./types";
+import ANCForm from "./components/form/ANCForm";
+import Header from "./components/Header";
+import VoiceSidebar from "./components/voice/VoiceSidebar";
+import { ancRisks, readBack, riskText, toInput } from "./readback";
+import { speak } from "./voice/tts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const OVERRIDES_KEY = 'vaaniconnect:form-overrides';
-const CUSTOM_KEY = 'vaaniconnect:custom-forms';
 
-function loadStored<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
+const REDUCED =
+  typeof matchMedia !== "undefined" &&
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function saveStored(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore quota/private mode */ }
-}
+function App() {
+  const [forms, setForms] = useState<FormSchema[]>([]);
+  const [engines, setEngines] = useState<Engines | null>(null);
 
-const CORRECTION_PREFIX = /^\s*(nahi|nahin|nai|no|not|galat|change|badal|karo|नहीं|ना|गलत)\b/i;
-
-export default function App() {
-  const [baseForms, setBaseForms] = useState<FormSchema[]>([]);
-  const [overrides, setOverrides] = useState<Record<string, FormSchema>>(() => loadStored(OVERRIDES_KEY, {}));
-  const [customForms, setCustomForms] = useState<FormSchema[]>(() => loadStored(CUSTOM_KEY, []));
-  const [tab, setTab] = useState<string>('');           // form id or 'register'
-  const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<FormValues>({});
   const [status, setStatus] = useState<FormStatus>({});
-  const [popKey, setPopKey] = useState('');
-  const [heard, setHeard] = useState('');
-  const [say, setSay] = useState('');
+  const [popKey, setPopKey] = useState("");
+
+  const [heard, setHeard] = useState("");
+  const [say, setSay] = useState("");
   const [awaiting, setAwaiting] = useState(false);
+
   const [readAloud, setReadAloud] = useState(true);
-  const [engines, setEngines] = useState<Engines | null>(null);
-  const [submissions, setSubmissions] = useState<api.Submission[]>([]);
-  const [toast, setToast] = useState('');
-  const [error, setError] = useState('');
-  const fillRunRef = useRef(0);
+
+  const [error, setError] = useState("");
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [completedPatientName, setCompletedPatientName] = useState("");
+  const [submitFocused, setSubmitFocused] = useState(false);
+
+  const [resetVoice, setResetVoice] = useState(0);
 
   useEffect(() => {
-    api.getForms()
+    api
+      .getForms()
       .then((f) => {
-        setBaseForms(f);
-        setTab(f.find((x) => x.engine === 'anc')?.id || f[0]?.id || 'register');
+        setForms(f);
       })
       .catch((e) => setError(String(e.message)));
-    api.getStatus().then((s) => setEngines(s.engines)).catch(() => {});
-    api.getSubmissions().then(setSubmissions).catch(() => {});
+
+    api
+      .getStatus()
+      .then((s) => setEngines(s.engines))
+      .catch(() => {});
   }, []);
 
-  const forms = useMemo(
-    () => [...baseForms.map((f) => overrides[f.id] || f), ...customForms],
-    [baseForms, overrides, customForms],
-  );
-  const form = useMemo(() => forms.find((f) => f.id === tab), [forms, tab]);
-  const isCustom = useMemo(() => Boolean(form && customForms.some((f) => f.id === form.id)), [customForms, form]);
-  const isEdited = useMemo(() => Boolean(form && overrides[form.id]), [overrides, form]);
-  const risks = form?.engine === 'anc' ? ancRisks(values) : [];
+  const form = forms.find((f) => f.engine === "anc");
+  const risks = form?.engine === "anc" ? ancRisks(values) : [];
 
-  const tell = (text: string) => { setSay(text); if (readAloud) speak(text); };
-  const clear = () => {
-    fillRunRef.current++;
+  function tell(text: string) {
+    setSay(text);
+
+    if (readAloud) {
+      speak(text);
+    }
+  }
+
+  function clear() {
     setValues({});
     setStatus({});
-    setPopKey('');
-    setSay('');
-    setHeard('');
+    setSay("");
+    setHeard("");
     setAwaiting(false);
-  };
-  const switchTab = (id: string) => {
-    if (id !== 'register') {
-      clear();
-      setEditing(false);
-    }
-    setTab(id);
-  };
-
-  function handleFormSchemaChange(updated: FormSchema) {
-    const validIds = new Set(updated.fields.map((f) => f.id));
-    setValues((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => validIds.has(k))));
-    setStatus((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => validIds.has(k))));
-    if (customForms.some((f) => f.id === updated.id)) {
-      const next = customForms.map((f) => (f.id === updated.id ? updated : f));
-      setCustomForms(next);
-      saveStored(CUSTOM_KEY, next);
-    } else {
-      const next = { ...overrides, [updated.id]: updated };
-      setOverrides(next);
-      saveStored(OVERRIDES_KEY, next);
-    }
-  }
-
-  function handleResetForm() {
-    if (!form) return;
-    const next = { ...overrides };
-    delete next[form.id];
-    setOverrides(next);
-    saveStored(OVERRIDES_KEY, next);
-    clear();
-  }
-
-  function handleCreateCustomForm() {
-    const id = `custom_${Date.now().toString(36)}`;
-    const created: FormSchema = {
-      id,
-      title: `Custom form${customForms.length ? ` ${customForms.length + 1}` : ''}`,
-      subtitle: 'Custom form: add fields and fill by voice',
-      engine: 'generic',
-      fields: [
-        { id: 'name', label: 'Naam', type: 'text', syn: ['name'] },
-        { id: 'age', label: 'Umar', type: 'number', syn: ['age'] },
-        { id: 'notes', label: 'Notes', type: 'text', syn: ['remark', 'note'] },
-      ],
-    };
-    const next = [...customForms, created];
-    setCustomForms(next);
-    saveStored(CUSTOM_KEY, next);
-    clear();
-    setTab(id);
-    setEditing(true);
-  }
-
-  function handleDeleteCustomForm() {
-    if (!form || !isCustom) return;
-    const next = customForms.filter((f) => f.id !== form.id);
-    setCustomForms(next);
-    saveStored(CUSTOM_KEY, next);
-    setEditing(false);
-    clear();
-    setTab(baseForms.find((x) => x.engine === 'anc')?.id || baseForms[0]?.id || 'register');
+    setPopKey("");
+    setResetVoice((value) => value + 1);
   }
 
   async function handleText(text: string) {
     if (!form || !text.trim()) return;
+
     setHeard(text);
-    const runId = ++fillRunRef.current;
-    const hasCurrent = form.fields.some((f) => hasFieldValue(values[f.id]));
+
     try {
       const res = await api.extract(form, text);
-      if (fillRunRef.current !== runId) return;
-      if (res.confirm) {
-        if (awaiting || hasCurrent) {
-          setAwaiting(false);
-          tell('Theek hai. Form bhar diya. Check karke Submit dabaayein.');
-        } else {
-          tell('Pehle form ki jankari boliye, jaise naam, gaon ya BP.');
-        }
+
+      if (res.confirm && awaiting) {
+        setAwaiting(false);
+        tell("Theek hai. Form bhar diya. Check karke Submit dabaayein.");
         return;
       }
+
       const ids = Object.keys(res.values);
+
       if (!ids.length) {
-        tell('Awaaz saaf nahi aayi ya kuch samajh nahi aaya. Phone paas rakh kar phir se boliye.');
+        tell(
+          "Awaaz saaf nahi aayi ya kuch samajh nahi aaya. Phone paas rakh kar phir se boliye.",
+        );
         return;
       }
 
-      // Preserve existing values on corrections, post-confirm edits, and partial updates; also never wipe manual edits.
-      const isCorrectionCue = CORRECTION_PREFIX.test(text);
-      const isPartial = ids.length <= 2 && ids.length < form.fields.length;
-      const isMidFlowPartial = awaiting && ids.length < Math.max(3, Math.ceil(form.fields.length * 0.6));
-      const merging = hasCurrent && (isCorrectionCue || isPartial || isMidFlowPartial);
+      const correcting = awaiting;
+      const next: FormValues = correcting ? { ...values } : {};
+      const nextStatus: FormStatus = correcting ? { ...status } : {};
 
-      const next: FormValues = merging ? { ...values } : {};
-      const nextStatus: FormStatus = merging ? { ...status } : {};
-
-      // fill one field at a time, in form order, for the "filling itself" effect
       for (const f of form.fields) {
-        if (fillRunRef.current !== runId) return;
         const r: FieldResult | undefined = res.values[f.id];
+
         if (!r) {
-          if (!merging) {
-            if (status[f.id]?.source === 'manual' && hasFieldValue(values[f.id])) {
-              next[f.id] = values[f.id];
-              nextStatus[f.id] = status[f.id];
-            } else {
-              nextStatus[f.id] = { status: 'missing' };
-            }
+          if (!correcting) {
+            nextStatus[f.id] = {
+              status: "missing",
+            };
           }
+
           continue;
         }
-        next[f.id] = toFieldInput(f, r);
-        nextStatus[f.id] = { status: r.status, note: r.note, source: 'voice' };
+
+        next[f.id] = toInput(form, f.id, r);
+        nextStatus[f.id] = {
+          status: r.status,
+          note: r.note,
+        };
+
         setValues({ ...next });
         setStatus({ ...nextStatus });
         setPopKey(f.id);
-        if (!REDUCED) await wait(160);
+
+        if (!REDUCED) {
+          await wait(160);
+        }
       }
-      if (fillRunRef.current !== runId) return;
+
       setValues(next);
       setStatus(nextStatus);
-      setPopKey('');
-      const nextRisks = form.engine === 'anc' ? ancRisks(next) : (res.risks || []);
-      tell(readBack(form, next, res.values, nextRisks, merging ? ids : undefined));
+      setPopKey("");
+
+      const currentRisks = form.engine === "anc" ? ancRisks(next) : [];
+
+      tell(
+        readBack(
+          form,
+          next,
+          res.values,
+          currentRisks,
+          correcting ? ids : undefined,
+        ),
+      );
+
       setAwaiting(true);
     } catch (e) {
-      tell('Server se jawab nahi aaya. Phir se koshish karein.');
+      tell("Server se jawab nahi aaya. Phir se koshish karein.");
       console.error(e);
     }
   }
 
-  function handleManualChange(id: string, v: FormValue) {
-    const field = form?.fields.find((f) => f.id === id);
-    setValues((s) => ({ ...s, [id]: v }));
-    setStatus((s) => ({
-      ...s,
-      [id]: field ? validateManualField(field, v) : { status: 'ok', source: 'manual' },
-    }));
-  }
-
   async function handleSubmit() {
-    if (!form || !form.fields.length) return;
-    const nameField = form.fields.find((f) => f.id === 'name' || /naam|name/i.test(f.label)) || form.fields[0];
-    const nameVal = nameField ? values[nameField.id] : '';
+    if (!form) {
+      return;
+    }
+
+    const nameField =
+      form.fields.find((f) => f.id === "name") || form.fields[0];
+
     const details = form.fields
-      .filter((f) => f.id !== nameField?.id && hasFieldValue(values[f.id]))
+      .filter(
+        (f) =>
+          f.id !== nameField.id &&
+          values[f.id] &&
+          !(Array.isArray(values[f.id]) && !values[f.id].length),
+      )
       .slice(0, 4)
-      .map((f) => {
-        const val = values[f.id];
-        const display = f.type === 'checkboxes' && Array.isArray(val)
-          ? val.map((id) => formatOptionDisplay(f, id)).join(', ')
-          : f.type === 'dropdown' ? formatOptionDisplay(f, String(val))
-          : f.type === 'date' ? fmtDate(String(val))
-          : String(val);
-        return `${f.label.split(' · ').pop()}: ${display}`;
-      })
-      .join(' · ');
-    const saved = await api.submit({
+      .map(
+        (f) =>
+          `${f.label.split(" · ").pop()}: ${
+            Array.isArray(values[f.id])
+              ? (values[f.id] as string[]).join(", ")
+              : values[f.id]
+          }`,
+      )
+      .join(" · ");
+
+    await api.submit({
       formId: form.id,
-      formTitle: form.title.split(' · ').pop() || form.title,
-      name: Array.isArray(nameVal) ? nameVal.join(', ') : String(nameVal || ''),
+      formTitle: form.title.split(" · ").pop() || form.title,
+      name: String(values[nameField.id] || ""),
       details,
       risks,
     });
-    setSubmissions((s) => [...s, saved]);
-    clear();
-    setToast('Submitted by you and saved to the register');
-    setTimeout(() => setToast(''), 2600);
+
+    setCompletedPatientName(String(values[nameField.id] || ""));
+    setShowSuccess(true);
   }
 
-  const canSubmit = Boolean(form && form.fields.some((f) => hasFieldValue(values[f.id])));
-  const activeSamples = useMemo(() => {
-    if (!form) return [];
-    if (isCustom || isEdited) {
-      const s = buildSampleForFields(form.fields);
-      return s ? [s] : [];
-    }
-    return form.samples || [];
-  }, [form, isCustom, isEdited]);
+  function handleNewForm() {
+    clear();
+    setShowSuccess(false);
+  }
+
+  const canSubmit = Object.values(values).some((v) =>
+    Array.isArray(v) ? v.length : v,
+  );
 
   return (
-    <>
-      <header>
-        <div className="brand">
-          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="#f3a22b" /><rect x="9" y="15" width="3" height="10" rx="1.5" fill="#0b5d66" /><rect x="14.5" y="10" width="3" height="20" rx="1.5" fill="#0b5d66" /><rect x="20" y="13" width="3" height="14" rx="1.5" fill="#0b5d66" /><rect x="25.5" y="17" width="6" height="2.6" rx="1.3" fill="#0b5d66" /><rect x="25.5" y="21.5" width="6" height="2.6" rx="1.3" fill="#0b5d66" /></svg>
-          <div><h1>VaaniConnect</h1><p>Bolo, form bhar jaayega. One sentence fills the whole form.</p></div>
-        </div>
-        <nav role="tablist">
-          {forms.map((f) => (
-            <button key={f.id} role="tab" aria-selected={tab === f.id} onClick={() => switchTab(f.id)}>
-              {f.engine === 'anc' ? 'ANC visit form' : f.title.split(' · ').pop()}
-            </button>
-          ))}
-          <button type="button" onClick={handleCreateCustomForm}>+ New form</button>
-          <button role="tab" aria-selected={tab === 'register'} onClick={() => switchTab('register')}>
-            Register {submissions.length ? `(${submissions.length})` : ''}
-          </button>
-        </nav>
-      </header>
+    <div className="min-h-screen bg-[#fcfffa]">
+      <Header />
 
-      <main>
-        {error && <p className="risk show">Could not load forms: {error}</p>}
-        {tab === 'register' ? (
-          <section className="card">
-            <div className="formhead"><h2>Register</h2><span>Forms submitted from this device</span></div>
-            <Register items={submissions} />
+      {showSuccess ? (
+        <main className="flex min-h-[calc(100vh-120px)] items-center justify-center px-4 py-12">
+          <section className="w-full max-w-xl rounded-3xl border border-[#C5E6D3] bg-white p-8 text-center shadow-sm sm:p-10">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#E7F2EA]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#137C66]">
+                <svg
+                  className="h-7 w-7 text-white"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 12l4 4L19 6" />
+                </svg>
+              </div>
+            </div>
+
+            <h2 className="mt-6 text-2xl font-semibold text-[#214D3B]">
+              ANC Entry Completed
+            </h2>
+
+            <p className="mt-2 text-sm text-[#5F7466]">
+              You have completed voice to form demo
+            </p>
+
+            <div className="mt-8 rounded-2xl border border-[#C5E6D3] bg-[#E7F2EA] p-5 text-left">
+              <h3 className="text-sm font-semibold text-[#214D3B]">
+                Visit Summary
+              </h3>
+
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm text-[#5F7466]">Patient name</span>
+
+                  <span className="text-sm font-medium text-[#345C46]">
+                    {completedPatientName || "—"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm text-[#5F7466]">Date</span>
+
+                  <span className="text-sm font-medium text-[#345C46]">
+                    {new Date().toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNewForm}
+              className="mt-8 w-full rounded-xl bg-[#345C46] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#214D3B]"
+            >
+              Start a new ANC entry
+            </button>
           </section>
-        ) : form ? (
-          <div className="grid">
-            <section className="card" aria-live="polite">
-              <div className="formhead">
-                <h2>{form.title}</h2>
-                <span>{form.subtitle}</span>
-                {form.engine !== 'anc' && (
-                  <button type="button" className="btn sm" onClick={() => setEditing((e) => !e)}>
-                    {editing ? 'Hide editor' : "Edit this form's fields"}
-                  </button>
+        </main>
+      ) : (
+        <main className="mx-auto max-w-7xl px-5 py-6 lg:py-7">
+          {error && (
+            <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+              Could not load forms: {error}
+            </div>
+          )}
+
+          {form ? (
+            <div className="mx-auto grid gap-8 lg:w-fit lg:grid-cols-[750px_350px]">
+              <section
+                className="rounded-3xl border border-[#C5E6D3] bg-white p-6 shadow-sm lg:p-8"
+                aria-live="polite"
+              >
+                {risks.length > 0 && (
+                  <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
+                    {riskText(risks)}{" "}
+                    <span className="text-amber-700">
+                      (Referral prompt, not a diagnosis.)
+                    </span>
+                  </div>
                 )}
-              </div>
-              {editing && form.engine !== 'anc' && (
-                <FormBuilder
+
+                <ANCForm
                   form={form}
-                  isCustom={isCustom}
-                  canReset={isEdited}
-                  onChange={handleFormSchemaChange}
-                  onReset={handleResetForm}
-                  onDelete={handleDeleteCustomForm}
-                  onClose={() => setEditing(false)}
+                  values={values}
+                  status={status}
+                  popKey={popKey}
+                  onChange={(id: string, value: string | string[]) => {
+                    setValues((s) => ({
+                      ...s,
+                      [id]: value,
+                    }));
+
+                    setStatus((s) => ({
+                      ...s,
+                      [id]: {
+                        status: "ok",
+                      },
+                    }));
+                  }}
                 />
-              )}
-              {risks.length > 0 && <div className="risk show">{riskText(risks)} (Referral prompt, not a diagnosis.)</div>}
-              <FormView form={form} values={values} status={status} popKey={popKey} onChange={handleManualChange} />
-              <div className="actions">
-                <small>Fields fill from your voice. You can still edit any field by hand.</small>
-                <button className="btn" type="button" onClick={clear}>Clear</button>
-                <button className={`btn primary ${!awaiting && canSubmit ? 'go' : ''}`} type="button" disabled={!canSubmit} onClick={handleSubmit}>Submit</button>
-              </div>
-            </section>
-            <VoicePanel heard={heard} setHeard={setHeard} onText={handleText} samples={activeSamples}
-              correction={isCustom || isEdited ? undefined : form.correctionSample}
-              awaiting={awaiting} say={say} readAloud={readAloud} setReadAloud={setReadAloud}
-              onYes={() => { setAwaiting(false); tell('Theek hai. Form bhar diya. Check karke Submit dabaayein.'); }}>
-              <StatusPanel engines={engines} />
-            </VoicePanel>
-          </div>
-        ) : null}
-      </main>
-      <div className={`toast ${toast ? 'show' : ''}`} role="status">{toast}</div>
-    </>
+
+                <div className="mt-4 flex flex-col gap-4 border-t border-[#C5E6D3] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs leading-5 text-[#5F7466]">
+                    Fields fill from your voice. You can still edit any field by hand.
+                  </p>
+
+                  <div className="flex gap-4">
+                    <button
+                      type="button"
+                      onClick={clear}
+                      className="rounded-xl border border-[#C5E6D3] bg-white px-5 py-2.5 text-sm font-medium text-[#345C46] transition hover:bg-[#E7F2EA]"
+                    >
+                      Clear
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!canSubmit}
+                      id="submit-button"
+                      onClick={handleSubmit}
+                      className={`rounded-xl px-5 py-2.5 text-sm font-medium text-white transition ${
+                        canSubmit
+                          ? `bg-[#345C46] hover:bg-[#214D3B] ${
+                              submitFocused ? "submit-focus-glow" : ""
+                            }`
+                          : "cursor-not-allowed bg-[#C5E6D3] text-[#5F7466]"
+                      }`}
+                      onBlur={() => setSubmitFocused(false)}
+                    >
+                      Submit
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <VoiceSidebar
+                key={resetVoice}
+                heard={heard}
+                setHeard={setHeard}
+                onText={handleText}
+                onCorrect={() => {
+                  const submitButton = document.getElementById("submit-button");
+
+                  if (submitButton) {
+                    submitButton.focus();
+                    setSubmitFocused(true);
+                  }
+                }}
+                onCorrectByVoice={() => {
+                  setHeard("");
+                }}
+                samples={form.samples || []}
+                correction={form.correctionSample}
+                awaiting={awaiting}
+                say={say}
+                engines={engines}
+                onYes={() => {
+                  setAwaiting(false);
+
+                  tell(
+                    "Theek hai. Form bhar diya. Check karke Submit dabaayein.",
+                  );
+                }}
+                readAloud={readAloud}
+                setReadAloud={setReadAloud}
+              />
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-[#C5E6D3] bg-white p-8 text-center shadow-sm">
+              <p className="text-sm text-[#5F7466]">Loading form...</p>
+            </div>
+          )}
+        </main>
+      )}
+    </div>
   );
 }
+
+export default App;

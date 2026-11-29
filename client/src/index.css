@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  --green-deep: #214d3b;
+  --green-dark: #345c46;
+  --green-main: #48775b;
+  --green-muted: #5f7466;
+  --green-accent: #137c66;
+  --green-light: #a9d9bf;
+  --green-soft: #c5e6d3;
+  --green-bg: #e7f2ea;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* Voice animation */
+@keyframes micPulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.65;
+  }
+
+  60% {
+    opacity: 0.25;
+  }
+
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.mic-pulse {
+  position: absolute;
+  inset: 12px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: var(--green-light);
+  animation: micPulse 2s ease-out infinite;
+}
+
+.mic-pulse-one {
+  animation-delay: 0s;
+}
+
+.mic-pulse-two {
+  background: var(--green-soft);
+  animation-delay: 0.65s;
+}
+
+.mic-pulse-three {
+  animation-delay: 1.3s;
+}
+
+/* Submit button glow */
+@keyframes submitGlow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(52, 101, 74, 0.35),
+      0 0 10px 2px rgba(52, 101, 74, 0.45);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(52, 101, 74, 0.55),
+      0 0 16px 4px rgba(52, 101, 74, 0.75),
+      0 0 28px 7px rgba(52, 101, 74, 0.4);
+  }
+}
+
+.submit-focus-glow {
+  animation: submitGlow 1.8s ease-in-out infinite;
+}
