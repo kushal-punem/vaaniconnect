@@ -231,7 +231,7 @@ function VoiceSidebar({
   const timer = formatTime(elapsed);
 
   return (
-    <aside className="lg:sticky lg:top-6 lg:self-start">
+    <aside className="lg:sticky lg:top-20 lg:self-start">
       <div className="overflow-hidden rounded-3xl border border-[#C5E6D3] bg-white shadow-sm">
         {/* Top section */}
         <div className="bg-[#E7F2EA] px-5 py-5">
