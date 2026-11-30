@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { engines } from '../config';
 import { loadForms, getForm } from '../forms';
-import { extract, risks, isYes, type FormSchema } from '../engine';
+import { extract, planFill, risks, isYes, type FormSchema, type RawScreenField } from '../engine';
 
 export const api = Router();
 
@@ -17,11 +17,23 @@ api.get('/forms', (_req, res) => res.json(loadForms()));
 api.post('/extract', (req, res) => {
   const { formId, text, form } = req.body as { formId?: string; text?: string; form?: FormSchema };
   const schema = form ?? (formId ? getForm(formId) : undefined);
-  if (!schema) return res.status(404).json({ error: 'Form not found' });
+  if (!schema || !Array.isArray(schema.fields)) return res.status(404).json({ error: 'Form not found' });
   if (!text || !text.trim()) return res.status(400).json({ error: 'No text provided' });
   if (isYes(text)) return res.json({ confirm: true, values: {}, risks: [] });
   const values = extract(schema, text);
   res.json({ confirm: false, values, risks: risks(schema, values), engine: 'builtin' });
+});
+
+// Phase 2: raw DOM/Android screen controls + sentence -> normalized schema + executable FillPlan
+api.post('/plan', (req, res) => {
+  const { fields, text, formMeta } = req.body as {
+    fields?: RawScreenField[];
+    text?: string;
+    formMeta?: { id?: string; title?: string };
+  };
+  if (!Array.isArray(fields)) return res.status(400).json({ error: 'Fields array required' });
+  if (!text || !text.trim()) return res.status(400).json({ error: 'No text provided' });
+  res.json({ ...planFill(fields, text, { formMeta }), engine: 'builtin' });
 });
 
 // Speech-to-text on the server via Wispr Flow (only when a key is set).

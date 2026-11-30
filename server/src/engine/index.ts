@@ -1,25 +1,49 @@
-// Typed wrapper around the built-in Hinglish engine (engine.js).
-// Team B: split engine.js into normalize.ts, numbers.ts, dates.ts, matcher.ts and extract.ts over time.
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const VE = require('./engine.js');
+import {
+  extractANC,
+  extractGeneric,
+  isYes,
+  riskANC,
+  type FieldResult,
+  type FieldStatus,
+  type FormField,
+  type FormSchema,
+} from './extract';
 
-export type FieldStatus = 'ok' | 'unsure' | 'missing';
-export interface FieldResult { value: unknown; status: FieldStatus; note?: string; label?: string; sys?: number; dia?: number | null }
-export interface FormField { id: string; label: string; type: string; options?: string[]; syn?: string[]; min?: number; max?: number }
-export interface FormSchema { id: string; title: string; subtitle?: string; engine?: 'anc' | 'generic'; fields: FormField[] }
+export type { FieldResult, FieldStatus, FormField, FormSchema };
+export { ANC, extractANC, extractGeneric, isYes, riskANC } from './extract';
+export { fmtDate, fromIso } from './dates';
+export { norm, tokenize } from './normalize';
+export { numberAt } from './numbers';
+export {
+  detectDateMask,
+  formatDateForMask,
+  inferSchema,
+  type DateMask,
+  type InferredField,
+  type InferredScreen,
+  type RawOption,
+  type RawScreenField,
+  type SkippedTarget,
+  type TargetBinding,
+} from './infer';
+export {
+  planFill,
+  type FillAction,
+  type FillActionType,
+  type FillPlan,
+  type MissingTarget,
+} from './plan';
 
-export function extract(form: FormSchema, text: string): Record<string, FieldResult> {
+export function extract(form: FormSchema, text: string, today = new Date()): Record<string, FieldResult> {
   if (form.engine === 'anc') {
-    return VE.extractANC(text) as Record<string, FieldResult>;
+    return extractANC(text, today, form);
   }
-  const byIndex = VE.extractGeneric(text, form.fields) as Record<number, FieldResult>;
+  const byIndex = extractGeneric(text, form.fields, today);
   const out: Record<string, FieldResult> = {};
   for (const [i, r] of Object.entries(byIndex)) out[form.fields[Number(i)].id] = r;
   return out;
 }
 
 export function risks(form: FormSchema, values: Record<string, FieldResult>): string[] {
-  return form.engine === 'anc' ? (VE.riskANC(values) as string[]) : [];
+  return form.engine === 'anc' ? riskANC(values) : [];
 }
-
-export const isYes = (text: string): boolean => VE.isYes(text);
