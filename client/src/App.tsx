@@ -13,6 +13,7 @@ import VoiceSidebar from "./components/voice/VoiceSidebar";
 import { ancRisks, readBack, riskText, toInput } from "./readback";
 import { speak } from "./voice/tts";
 import SuggestionContainer from "./components/SuggestionContainer";
+import BrowserWarning from "./components/BrowserWarning";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -388,6 +389,8 @@ function App() {
           )}
         </main>
       )}
+
+      <BrowserWarning />
     </div>
   );
 }
