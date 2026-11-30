@@ -12,6 +12,7 @@ import Header from "./components/Header";
 import VoiceSidebar from "./components/voice/VoiceSidebar";
 import { ancRisks, readBack, riskText, toInput } from "./readback";
 import { speak } from "./voice/tts";
+import SuggestionContainer from "./components/SuggestionContainer";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -269,7 +270,7 @@ function App() {
           </section>
         </main>
       ) : (
-        <main className="mx-auto max-w-7xl px-5 py-6 lg:py-7">
+        <main className="mx-auto max-w-10xl px-20 py-6 lg:py-7">
           {error && (
             <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
               Could not load forms: {error}
@@ -277,7 +278,9 @@ function App() {
           )}
 
           {form ? (
-            <div className="mx-auto grid gap-8 lg:w-fit lg:grid-cols-[750px_350px]">
+            <div className="mx-auto grid w-full max-w-[1600px] gap-10 lg:grid-cols-[330px_minmax(0,1fr)_330px]">
+              <SuggestionContainer samples={form.samples || []} />
+
               <section
                 className="rounded-3xl border border-[#C5E6D3] bg-white p-6 shadow-sm lg:p-8"
                 aria-live="polite"
@@ -313,7 +316,8 @@ function App() {
 
                 <div className="mt-4 flex flex-col gap-4 border-t border-[#C5E6D3] pt-4 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs leading-5 text-[#5F7466]">
-                    Fields fill from your voice. You can still edit any field by hand.
+                    Fields fill from your voice. You can still edit any field by
+                    hand.
                   </p>
 
                   <div className="flex gap-4">

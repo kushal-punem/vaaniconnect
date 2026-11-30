@@ -13,9 +13,9 @@ function ANCForm({ form, values, status, popKey, onChange }: Props) {
   return (
     <section>
       <div className="mb-3">
-        <h2 className="text-xl font-bold tracking-wider text-[#214D3B]">
+        <div className="text-xl font-bold tracking-wider text-[#214D3B]">
           {form.title}
-        </h2>
+        </div>
 
         <p className="text-xs text-[#5F7466]">{form.subtitle}</p>
       </div>
