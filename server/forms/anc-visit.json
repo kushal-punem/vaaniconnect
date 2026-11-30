@@ -4,9 +4,10 @@
   "subtitle": "Sample form, built to look like a government app",
   "engine": "anc",
   "samples": [
-    "Sunita Devi, Rampur, saat mahine, BP ek sau tees by nabbe, Hb das, tees IFA goli, Td dusra, koi dikkat nahi, agla checkup paanch December",
-    "Rekha Kumari Ramnagar 4 months BP 150/100 Hb 6.5 IFA ki 30 goli di Td pehla, sar dard aur sujan hai, agla checkup 12 December",
-    "सुनीता देवी रामपुर सात महीने बीपी 130 बाय 80 एचबी 11 आयरन की 30 गोली टीडी दूसरा अगला चेकअप 5 दिसंबर"
+    "Sunita Devi, Rampur, saat mahine, BP ek sau tees by nabbe, Hb das, tees IFA goli, Td dusra, koi dikkat nahi, agla checkup paanch Janvary 2027",
+    "Rekha Kumari Ramnagar 4 months BP 150/100 Hb 6.5 IFA ki 30 goli di Td pehla, sar dard aur sujan hai, agla checkup 12 December 2027",
+    "सुनीता देवी रामपुर सात महीने बीपी 130 बाय 80 एचबी 11 आयरन की 30 गोली टीडी दूसरा अगला चेकअप 5 दिसंबर",
+    "रेखा कुमारी रामनगर चार महीने बीपी 150 बाय 100 एचबी 6.5 आयरन की 30 गोली टीडी पहला सर दर्द और सूजन है अगला चेकअप 12 दिसंबर"
   ],
   "correctionSample": "nahi, BP 140 by 90",
   "fields": [
@@ -61,12 +62,7 @@
       "label": "Danger Signs / खतरे के लक्षण",
       "type": "checkboxes",
       "options": ["bleeding", "headache", "swelling", "fever"],
-      "optionLabels": [
-        "Bleeding",
-        "Headache",
-        "Swelling",
-        "Fever"
-      ]
+      "optionLabels": ["Bleeding", "Headache", "Swelling", "Fever"]
     }
   ]
 }
